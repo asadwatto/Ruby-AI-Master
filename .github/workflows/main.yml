@@ -1,0 +1,300 @@
+name: Build Ruby AI & Ruby Manager Master Suite (SSL Unpinned + Dynamic Firebase + PC EXE)
+
+on:
+  push:
+    branches: [ "*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  prepare-ruby-release:
+    runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.prep.outputs.release_tag }}
+    steps:
+      - name: Clean Old Artifacts (Keep base-apk-vault Safe) & Create Release
+        id: prep
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_NO: ${{ github.run_number }}
+        run: |
+          set -e
+          python3 - << 'EOF'
+          import json, os, urllib.request
+          tok, repo = os.environ.get("GH_TOKEN", ""), os.environ.get("REPO", "")
+          hdrs = {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"}
+          try:
+              req = urllib.request.Request(f"https://api.github.com/repos/{repo}/actions/artifacts?per_page=100", headers=hdrs)
+              with urllib.request.urlopen(req, timeout=15) as r:
+                  for a in json.loads(r.read().decode("utf-8", "replace")).get("artifacts", []):
+                      aid = a.get("id")
+                      if aid:
+                          dreq = urllib.request.Request(f"https://api.github.com/repos/{repo}/actions/artifacts/{aid}", headers=hdrs, method="DELETE")
+                          try: urllib.request.urlopen(dreq, timeout=10)
+                          except Exception: pass
+          except Exception:
+              pass
+          EOF
+
+          TAG="ruby-master-latest"
+          gh release delete "$TAG" --repo "$REPO" --yes 2>/dev/null || true
+          git ls-remote --exit-code --tags origin "$TAG" >/dev/null 2>&1 && git push origin ":refs/tags/$TAG" 2>/dev/null || true
+
+          gh release create "$TAG" \
+            --repo "$REPO" \
+            --title "Ruby AI & Ruby Manager Master Suite (Build #${RUN_NO})" \
+            --notes "### Ruby AI & Ruby Manager Master Suite (V12)
+          - **Ruby Manager Admin APK & Web Panel**: \`Ruby_Manager.apk\` (Pass: \`Asad1234@\`) & \`Ruby_Manager_Admin.html\` — Dynamic Firebase Switcher + 1-Click SSL Pinning Bypass + Country Spoofer + API Cookie Logger + Add Card Control + Mail Queue
+          - **Ruby AI Signed APKs (SSL Unpinned + Unified Single Mail Box)**: \`Ruby_AI_Pro_Signed.apk\`, \`Ruby_AI_V1_Clone_Signed.apk\`, \`Ruby_AI_V2_Clone_Signed.apk\`
+          - **Windows Desktop EXE**: \`Ruby_AI_Studio_PC.exe\` & \`Ruby_AI_Windows_PC_V12.zip\`"
+
+          echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  build-ruby-android:
+    needs: [prepare-ruby-release]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ needs.prepare-ruby-release.outputs.release_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Auto-Extract Ruby Master Bundle ZIP If Uploaded as Single File
+        run: |
+          python3 - << 'EOF'
+          import glob, os, zipfile
+          zips = sorted(
+              [z for z in glob.glob("*.zip") if "part" not in z.lower()],
+              key=lambda p: os.path.getmtime(p), reverse=True
+          )
+          for zp in zips:
+              try:
+                  with zipfile.ZipFile(zp, "r") as zf:
+                      if any("AdUltraEngine.java" in n or "build_ruby_apk.py" in n for n in zf.namelist()):
+                          print("Auto-extracting Ruby Master Bundle:", zp)
+                          zf.extractall(".")
+                          break
+              except Exception:
+                  pass
+          EOF
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Pillow
+        run: pip install pillow
+
+      - name: Compile Ruby V12 DEX Engines & Build Signed Ruby_Manager.apk
+        run: |
+          set -e
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          ANDROID_JAR=$(ls -d "$SDK_ROOT"/platforms/android-*/android.jar | sort -V | tail -n 1)
+          BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+          D8="$BUILD_TOOLS/d8"
+          AAPT2="$BUILD_TOOLS/aapt2"
+          ZIPALIGN="$BUILD_TOOLS/zipalign"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+
+          mkdir -p out/V1 out/V2 out/PRO b_v1 b_v2 b_pro /tmp/adm_build/cls /tmp/final_apks
+
+          if [ -f "keystore/asadwatto_v1.jks" ]; then
+            KS_PATH="keystore/asadwatto_v1.jks"
+            KS_PASS="asad1122"
+            KEY_ALIAS="asadwattokey"
+          else
+            KS_PATH="/tmp/ruby.keystore"
+            KS_PASS="asad1122"
+            KEY_ALIAS="asadwattokey"
+            keytool -genkeypair -v -keystore "$KS_PATH" -storepass "$KS_PASS" -keypass "$KS_PASS" \
+              -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=RubyManager, OU=AsadWatto, O=RubyAI, L=PK, S=PK, C=PK"
+          fi
+
+          javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_v1 src_common/com/ad/mod/*.java src_v1_clean/com/ad/mod/*.java
+          "$D8" --min-api 24 --lib "$ANDROID_JAR" --output out/V1 $(find b_v1 -name "*.class")
+
+          javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_v2 src_common/com/ad/mod/*.java src_v2_ultra/com/ad/mod/*.java
+          "$D8" --min-api 24 --lib "$ANDROID_JAR" --output out/V2 $(find b_v2 -name "*.class")
+
+          javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_pro src_common/com/ad/mod/*.java src_v3_gemini/com/ad/mod/*.java
+          "$D8" --min-api 24 --lib "$ANDROID_JAR" --output out/PRO $(find b_pro -name "*.class")
+
+          [ -f "Admin_Panel/Ruby_Manager_Admin.html" ] && cp Admin_Panel/Ruby_Manager_Admin.html admin_app_src/assets/admin.html
+
+          "$AAPT2" compile --dir admin_app_src/res -o /tmp/adm_build/res.zip
+          "$AAPT2" link -o /tmp/adm_build/unaligned.apk \
+            -I "$ANDROID_JAR" \
+            --manifest admin_app_src/AndroidManifest.xml \
+            -A admin_app_src/assets \
+            /tmp/adm_build/res.zip --java /tmp/adm_build/cls
+
+          javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d /tmp/adm_build/cls \
+            $(find /tmp/adm_build/cls admin_app_src/src -name "*.java")
+          "$D8" --min-api 21 --lib "$ANDROID_JAR" --output /tmp/adm_build $(find /tmp/adm_build/cls -name "*.class")
+          (cd /tmp/adm_build && zip -0 unaligned.apk classes.dex)
+          "$ZIPALIGN" -f -p 4 /tmp/adm_build/unaligned.apk /tmp/adm_build/aligned.apk
+          "$APKSIGNER" sign --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
+            --out /tmp/final_apks/Ruby_Manager.apk /tmp/adm_build/aligned.apk
+
+          cp admin_app_src/assets/admin.html /tmp/final_apks/Ruby_Manager_Admin.html
+
+      - name: Assemble 3-Part Base APK (Auto-Vault Backup), Unpin SSL & Upload All APKs
+        run: |
+          set -e
+          python3 - << 'EOF'
+          import os, re, shutil, zipfile, subprocess
+
+          repo = os.environ["REPO"]
+          out_base = "/tmp/base_clean.apk"
+          in_dir = "/tmp/input_apk"
+          os.makedirs(in_dir, exist_ok=True)
+
+          def try_find_base(d):
+              if not os.path.isdir(d): return False
+              entries = [os.path.join(d, f) for f in os.listdir(d) if os.path.isfile(os.path.join(d, f))]
+              parts = sorted(
+                  [p for p in entries if "part" in os.path.basename(p).lower() and not p.lower().endswith(".zip")],
+                  key=lambda x: [int(c) if c.isdigit() else c.lower() for c in re.split(r'(\d+)', os.path.basename(x))]
+              )
+              if len(parts) >= 2:
+                  print("Joining split parts:", [os.path.basename(x) for x in parts])
+                  with open(out_base, "wb") as out_f:
+                      for p in parts:
+                          with open(p, "rb") as pf: shutil.copyfileobj(pf, out_f)
+                  if os.path.getsize(out_base) > 30_000_000 and zipfile.is_zipfile(out_base):
+                      return True
+              apks = sorted(
+                  [a for a in entries if a.lower().endswith(".apk") and os.path.getsize(a) > 40_000_000 and "part" not in os.path.basename(a).lower()],
+                  key=lambda x: os.path.getsize(x), reverse=True
+              )
+              if apks and zipfile.is_zipfile(apks[0]):
+                  shutil.copy2(apks[0], out_base)
+                  return True
+              for zp in sorted([z for z in entries if z.lower().endswith(".zip")]):
+                  try:
+                      with zipfile.ZipFile(zp, "r") as zf:
+                          zparts = sorted([n for n in zf.namelist() if "part" in os.path.basename(n).lower()])
+                          if len(zparts) >= 2:
+                              with open(out_base, "wb") as out_f:
+                                  for zn in zparts: out_f.write(zf.read(zn))
+                              if os.path.getsize(out_base) > 30_000_000 and zipfile.is_zipfile(out_base):
+                                  return True
+                          for zn in zf.namelist():
+                              if zn.lower().endswith(".apk") and zf.getinfo(zn).file_size > 40_000_000:
+                                  with open(out_base, "wb") as out_f: out_f.write(zf.read(zn))
+                                  if zipfile.is_zipfile(out_base): return True
+                  except Exception:
+                      pass
+              return False
+
+          found = try_find_base("apk") or try_find_base(".")
+          if not found:
+              tags = subprocess.check_output(["gh", "release", "list", "--repo", repo, "--limit", "30", "--json", "tagName", "-q", ".[].tagName"], text=True).splitlines()
+              ordered_tags = (["base-apk-vault"] if "base-apk-vault" in tags else []) + [t for t in tags if t.strip() and t.strip() not in ("base-apk-vault", "ruby-master-latest")]
+              for tg in ordered_tags:
+                  tdir = os.path.join(in_dir, tg)
+                  os.makedirs(tdir, exist_ok=True)
+                  subprocess.run(["gh", "release", "download", tg, "--repo", repo, "--dir", tdir, "--clobber"], check=False)
+                  if try_find_base(tdir):
+                      found = True
+                      break
+                  shutil.rmtree(tdir, ignore_errors=True)
+
+          if not found or not os.path.exists(out_base):
+              raise SystemExit("ERROR: Base APK (.part1 / .part2 / .part3) repo mein ek dafa upload karein! Upload hote hi base-apk-vault release mein hamesha ke liye save ho jayegi.")
+
+          vcheck = subprocess.run(["gh", "release", "view", "base-apk-vault", "--repo", repo], capture_output=True)
+          if vcheck.returncode != 0:
+              print("Saving clean base APK permanently into base-apk-vault release...")
+              subprocess.run(["gh", "release", "create", "base-apk-vault", out_base, "--repo", repo, "--title", "Permanent Base APK Vault (Do Not Delete)", "--notes", "Auto-saved clean base APK for Ruby AI builds."], check=False)
+          print("READY /tmp/base_clean.apk ->", os.path.getsize(out_base))
+          EOF
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+          if [ -f "keystore/asadwatto_v1.jks" ]; then
+            KS_PATH="keystore/asadwatto_v1.jks"
+          else
+            KS_PATH="/tmp/ruby.keystore"
+          fi
+          export RUBY_KS_PASS="asad1122"
+          export RUBY_KEY_ALIAS="asadwattokey"
+          export RUBY_PRO_DEX="out/PRO/classes.dex"
+
+          python3 scripts/build_ruby_apk.py \
+            "/tmp/base_clean.apk" \
+            "out/V1/classes.dex" \
+            "out/V2/classes.dex" \
+            "/tmp/final_apks" \
+            "$BUILD_TOOLS" \
+            "$KS_PATH"
+
+          # Also produce 3 split parts of Ruby_AI_Pro_Signed.apk for easy mobile/GitHub re-upload
+          python3 - << 'EOF'
+          import os
+          direct_apk = "/tmp/final_apks/Ruby_AI_Pro_Signed.apk"
+          if os.path.exists(direct_apk):
+              raw = open(direct_apk, "rb").read()
+              chunk = (len(raw) + 2) // 3
+              for idx in range(3):
+                  part_p = f"/tmp/final_apks/part{idx+1}_Ruby_AI_Pro_Signed.bin"
+                  with open(part_p, "wb") as pf:
+                      pf.write(raw[idx * chunk : (idx + 1) * chunk])
+          EOF
+
+          gh release upload "$RELEASE_TAG" /tmp/final_apks/*.apk /tmp/final_apks/*.bin /tmp/final_apks/Ruby_Manager_Admin.html --clobber --repo "$REPO"
+
+  build-ruby-windows-pc:
+    needs: [prepare-ruby-release]
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ needs.prepare-ruby-release.outputs.release_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build Windows Ruby_AI_Studio_PC.exe & Upload to Release
+        shell: python
+        run: |
+          import glob, os, shutil, zipfile, subprocess, sys
+          zips = sorted([z for z in glob.glob("*.zip") if "part" not in z.lower()], key=lambda p: os.path.getmtime(p), reverse=True)
+          for zp in zips:
+              try:
+                  with zipfile.ZipFile(zp, "r") as zf:
+                      if any("pc_adai_studio.py" in n for n in zf.namelist()):
+                          zf.extractall(".")
+                          break
+              except Exception:
+                  pass
+          subprocess.run([sys.executable, "-m", "pip", "install", "flask", "requests", "pywebview", "pyinstaller"], check=True)
+          pc_dir = os.path.abspath("pc_adai_desktop_studio")
+          shutil.copy2("Admin_Panel/Ruby_Manager_Admin.html", os.path.join(pc_dir, "AD_AI_Admin_Panel.html"))
+          cmd = [
+              sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed",
+              "--name", "Ruby_AI_Studio_PC",
+              "--add-data", "pc_studio_ui.html;.",
+              "--add-data", "AD_AI_Admin_Panel.html;.",
+              "--icon", "app_icon.ico",
+              "pc_adai_studio.py"
+          ]
+          subprocess.run(cmd, cwd=pc_dir, check=True)
+          exe_out = os.path.join(pc_dir, "dist", "Ruby_AI_Studio_PC.exe")
+          win_zip = os.path.abspath("Ruby_AI_Windows_PC_V12.zip")
+          with zipfile.ZipFile(win_zip, "w", zipfile.ZIP_DEFLATED) as wz:
+              wz.write(exe_out, "Ruby_AI_Studio_PC.exe")
+              wz.write("Admin_Panel/Ruby_Manager_Admin.html", "Ruby_Manager_Admin.html")
+          subprocess.run(["gh", "release", "upload", os.environ["RELEASE_TAG"], exe_out, win_zip, "--clobber", "--repo", os.environ["REPO"]], check=True)
