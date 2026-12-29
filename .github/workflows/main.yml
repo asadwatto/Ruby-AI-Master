@@ -1,4 +1,4 @@
-name: Build Ruby AI V13 Master Suite (Preserved Ruby_Web_Creator.apk + Web App + PC .EXE + Separate Clones)
+name: Build Ruby AI V13 Master Suite (Exact 1:1 Single-Window Web Creator EXE + Clean-URL Web App + Preserved APKs)
 
 on:
   push:
@@ -15,7 +15,42 @@ jobs:
     outputs:
       release_tag: ${{ steps.prep.outputs.release_tag }}
     steps:
-      - name: Clean Old Artifacts (Keep base-apk-vault & All Existing Release APKs Safe!)
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Auto-Delete Extra/Old Root Bundle ZIPs (Keep ONLY Latest Bundle, Keep ALL Releases Safe!)
+        run: |
+          python3 - << 'EOF'
+          import glob, os, subprocess
+
+          # Find all root bundle ZIPs (never touch any release or base-apk-vault!)
+          zips = [z for z in glob.glob("*.zip") if os.path.isfile(z) and "part" not in z.lower()]
+          if len(zips) > 1:
+              # Prefer the newest clean V13_SINGLE_WINDOW bundle if present, else newest mtime
+              def rank(zp):
+                  low = zp.lower()
+                  bonus = 10000000000 if "single_window" in low or "exact_apk" in low else 0
+                  return bonus + os.path.getmtime(zp)
+              zips_sorted = sorted(zips, key=rank, reverse=True)
+              keep = zips_sorted[0]
+              to_remove = zips_sorted[1:]
+              print("Keeping ONLY latest root bundle:", keep)
+              print("Removing old broken/extra root bundles:", to_remove)
+              for old_z in to_remove:
+                  subprocess.run(["git", "rm", "-f", "--ignore-unmatch", old_z], check=False)
+                  if os.path.exists(old_z):
+                      os.remove(old_z)
+              st = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+              if st:
+                  branch = os.environ.get("GITHUB_REF_NAME") or "main"
+                  subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
+                  subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
+                  subprocess.run(["git", "commit", "-m", f"chore: remove old extra bundle zips, keep {keep} [skip ci]"], check=True)
+                  subprocess.run(["git", "push", "origin", f"HEAD:{branch}"], check=False)
+          EOF
+
+      - name: Clean Old Action Artifacts & Update Release Notes Without Deleting Any Release or APK!
         id: prep
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -41,28 +76,26 @@ jobs:
           EOF
 
           TAG="ruby-v13-latest"
-          NOTES="### Ruby AI V13 Master Suite (All APKs Preserved + Web App + Direct Auto-Start PC .EXE)
-          - **Preserved Working Android Web Creator APK**: \`Ruby_Web_Creator.apk\` (\`com.rubyai.webcreator\` — 100% Untouched!)
-          - **Converted Standalone Web App (Same Procedure as APK)**: \`Ruby_Web_Creator_App.html\` & \`Ruby_Web_Creator_WebApp_V13.zip\`
-          - **Direct Auto-Start Windows Desktop Web Creator EXE**: \`Ruby_Web_Creator_PC.exe\` (Opens & starts directly like \`Ruby_Web_Creator.apk\`)
-          - **Separate Cloned Ruby AI APKs (Never Replaces My-Ai / AD AI!)**:
-            - \`Ruby_AI_Pro_Separate_Signed.apk\` (\`com.rubyai.pro\`)
-            - \`Ruby_AI_Clone1_Signed.apk\` (\`com.rubyai.clv1\`)
-            - \`Ruby_AI_Clone2_Signed.apk\` (\`com.rubyai.clv2\`)
-            - \`Ruby_AI_OrigPkg_Optional_Signed.apk\` (\`com.facebook.stella\`)
-          - **Ruby Manager Admin APK & Web Panel**: \`Ruby_Manager.apk\` & \`Ruby_Manager_Admin.html\`
-          - **Windows Desktop Studio EXE**: \`Ruby_AI_Studio_PC.exe\` & \`Ruby_AI_Windows_PC_V13.zip\`"
+          NOTES="### Ruby AI V13 Master Suite (Exact 1:1 Single-Window Web Creator EXE + Clean-URL Web App + All APKs Preserved)
+          - **Preserved Working Android Web Creator APK**: \`Ruby_Web_Creator.apk\` (\`com.rubyai.webcreator\` — Untouched!)
+          - **Exact 1:1 Single-Window Windows Desktop EXE**: \`Ruby_Web_Creator_PC.exe\` (Opens ONE single window identical to the APK: Top 6-Chip Bar + Live Meta.ai directly underneath, ZERO CMD console & ZERO extra window!)
+          - **Clean Local-URL Web App Package**: \`Ruby_Web_Creator_WebApp_V13.zip\` (Runs on clean local tab URL \`http://127.0.0.1:5130/studio\` with exact APK top bar + embedded single-screen workspace)
+          - **Separate Cloned Ruby AI APKs (Preserved)**: \`Ruby_AI_Pro_Separate_Signed.apk\`, \`Ruby_AI_Clone1_Signed.apk\`, \`Ruby_AI_Clone2_Signed.apk\`, \`Ruby_AI_OrigPkg_Optional_Signed.apk\`
+          - **Ruby Manager Admin APK & Web Panel**: \`Ruby_Manager.apk\` & \`Ruby_Manager_Admin.html\`"
 
-          # NEVER delete the existing release — keep all existing APKs/EXEs untouched!
+          # NEVER delete ANY release! Only edit notes if release exists, or create if brand new.
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release edit "$TAG" --repo "$REPO" \
-              --title "Ruby AI V13 Master — Web Creator APK + Web App + PC EXE + Separate Clones (Build #${RUN_NO})" \
+              --title "Ruby AI V13 Master — Exact 1:1 Single-Window EXE + Clean Web App + All APKs (Build #${RUN_NO})" \
               --notes "$NOTES"
           else
             gh release create "$TAG" --repo "$REPO" \
-              --title "Ruby AI V13 Master — Web Creator APK + Web App + PC EXE + Separate Clones (Build #${RUN_NO})" \
+              --title "Ruby AI V13 Master — Exact 1:1 Single-Window EXE + Clean Web App + All APKs (Build #${RUN_NO})" \
               --notes "$NOTES"
           fi
+
+          # Remove ONLY the old cluttered 2-column HTML asset if it was uploaded in the previous run (keep all APKs & releases untouched!)
+          gh release delete-asset "$TAG" "Ruby_Web_Creator_App.html" --yes --repo "$REPO" 2>/dev/null || true
 
           echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -78,19 +111,20 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Auto-Extract Ruby V13 Master Bundle ZIP
+      - name: Auto-Extract Latest Ruby V13 Bundle ZIP
         run: |
           python3 - << 'EOF'
           import glob, os, zipfile
-          zips = sorted(
-              [z for z in glob.glob("*.zip") if "part" not in z.lower()],
-              key=lambda p: os.path.getmtime(p), reverse=True
-          )
-          for zp in zips:
+          zips = [z for z in glob.glob("*.zip") if os.path.isfile(z) and "part" not in z.lower()]
+          def rank(zp):
+              low = zp.lower()
+              bonus = 10000000000 if "single_window" in low or "exact_apk" in low else 0
+              return bonus + os.path.getmtime(zp)
+          for zp in sorted(zips, key=rank, reverse=True):
               try:
                   with zipfile.ZipFile(zp, "r") as zf:
-                      if any("Ruby_Web_Creator_App.html" in n or "deep_ssl_unpinner.py" in n or "build_ruby_apk.py" in n for n in zf.namelist()):
-                          print("Auto-extracting Ruby Master Bundle:", zp)
+                      if any("ruby_web_creator_pc.py" in n or "build_ruby_apk.py" in n for n in zf.namelist()):
+                          print("Extracting latest Ruby V13 Bundle:", zp)
                           zf.extractall(".")
                           break
               except Exception:
@@ -102,7 +136,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Pillow & Executable Fat baksmali / smali Jars
+      - name: Install Pillow & Smali Tools
         run: |
           pip install pillow
           sudo apt-get update -qq && sudo apt-get install -y -qq smali || true
@@ -110,12 +144,11 @@ jobs:
             curl -fsSL -L -o /tmp/baksmali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/baksmali-2.5.2.jar" || true
           curl -fsSL -L -o /tmp/smali.jar "https://bitbucket.org/JesusFreke/smali/downloads/smali-2.5.2.jar" || \
             curl -fsSL -L -o /tmp/smali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/smali-2.5.2.jar" || true
-          # Verify Main-Class exists; if Maven thin jar slipped in, remove it so system `baksmali`/`smali` runs cleanly
           if [ -f /tmp/baksmali.jar ] && ! unzip -p /tmp/baksmali.jar META-INF/MANIFEST.MF 2>/dev/null | grep -qi "Main-Class"; then
             rm -f /tmp/baksmali.jar /tmp/smali.jar
           fi
 
-      - name: Build Untouched Ruby_Web_Creator.apk, Ruby_Manager.apk, Web App Bundle & Mod DEXes
+      - name: Build Untouched Ruby_Web_Creator.apk, Ruby_Manager.apk, Clean Web App ZIP & Mod DEXes
         run: |
           set -e
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -141,7 +174,6 @@ jobs:
               -dname "CN=RubyManager, OU=AsadWatto, O=RubyAI, L=PK, S=PK, C=PK"
           fi
 
-          # 1) Compile V1, V2, PRO Mod DEXes
           javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_v1 src_common/com/ad/mod/*.java src_v1_clean/com/ad/mod/*.java
           "$D8" --min-api 24 --lib "$ANDROID_JAR" --output out/V1 $(find b_v1 -name "*.class")
 
@@ -151,7 +183,6 @@ jobs:
           javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_pro src_common/com/ad/mod/*.java src_v3_gemini/com/ad/mod/*.java
           "$D8" --min-api 24 --lib "$ANDROID_JAR" --output out/PRO $(find b_pro -name "*.class")
 
-          # 2) Build Ruby_Manager.apk
           [ -f "Admin_Panel/Ruby_Manager_Admin.html" ] && cp Admin_Panel/Ruby_Manager_Admin.html admin_app_src/assets/admin.html
           "$AAPT2" compile --dir admin_app_src/res -o /tmp/adm_build/res.zip
           "$AAPT2" link -o /tmp/adm_build/unaligned.apk \
@@ -166,7 +197,7 @@ jobs:
             --out /tmp/final_apks/Ruby_Manager.apk /tmp/adm_build/aligned.apk
           cp admin_app_src/assets/admin.html /tmp/final_apks/Ruby_Manager_Admin.html
 
-          # 3) Build Untouched Working Ruby_Web_Creator.apk (v13.0 — Preserved 100% Identical!)
+          # Build Untouched Working Ruby_Web_Creator.apk
           "$AAPT2" compile --dir web_creator_app/res -o /tmp/web_build/res.zip
           "$AAPT2" link -o /tmp/web_build/unaligned.apk \
             -I "$ANDROID_JAR" --manifest web_creator_app/AndroidManifest.xml \
@@ -179,17 +210,17 @@ jobs:
           "$APKSIGNER" sign --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
             --out /tmp/final_apks/Ruby_Web_Creator.apk /tmp/web_build/aligned.apk
 
-          # 4) Stage Standalone Web App HTML + Web App ZIP into /tmp/final_apks for the SAME Release!
-          cp Web_App/Ruby_Web_Creator_App.html /tmp/final_apks/Ruby_Web_Creator_App.html
+          # Package Clean Local-URL Web App (`http://127.0.0.1:5130/studio`)
           python3 - << 'EOF'
-          import zipfile
+          import os, zipfile
           with zipfile.ZipFile("/tmp/final_apks/Ruby_Web_Creator_WebApp_V13.zip", "w", zipfile.ZIP_DEFLATED) as wz:
-              wz.write("Web_App/Ruby_Web_Creator_App.html", "Ruby_Web_Creator_App.html")
-              wz.write("pc_ruby_web_creator/ruby_web_creator_pc.py", "ruby_web_creator_pc.py")
-              wz.write("Admin_Panel/Ruby_Manager_Admin.html", "Ruby_Manager_Admin.html")
+              for fn in sorted(os.listdir("Web_App_Ruby_Creator")):
+                  fp = os.path.join("Web_App_Ruby_Creator", fn)
+                  if os.path.isfile(fp):
+                      wz.write(fp, fn)
           EOF
 
-      - name: Deep-Unpin Base APK & Safely Upload All APKs + Web App (Zero HTTP 422 Error!)
+      - name: Build Ruby Clones (If Base APK Present) & Safely Upload Assets One-by-One (Zero HTTP 422!)
         run: |
           set -e
           python3 - << 'EOF'
@@ -224,7 +255,6 @@ jobs:
 
           found = try_find_base("apk") or try_find_base(".")
           if not found:
-              # Only download base-apk-vault first (fast 155MB) instead of downloading all 4 clones unnecessarily!
               tdir = os.path.join(in_dir, "base-apk-vault")
               os.makedirs(tdir, exist_ok=True)
               subprocess.run(["gh", "release", "download", "base-apk-vault", "--repo", repo, "--dir", tdir, "--clobber"], check=False)
@@ -232,23 +262,9 @@ jobs:
                   found = True
               else:
                   shutil.rmtree(tdir, ignore_errors=True)
-                  tags = subprocess.check_output(["gh", "release", "list", "--repo", repo, "--limit", "20", "--json", "tagName", "-q", ".[].tagName"], text=True).splitlines()
-                  for tg in [t for t in tags if t.strip() and t.strip() != "base-apk-vault"]:
-                      tdir = os.path.join(in_dir, tg)
-                      os.makedirs(tdir, exist_ok=True)
-                      subprocess.run(["gh", "release", "download", tg, "--repo", repo, "--dir", tdir, "--clobber"], check=False)
-                      if try_find_base(tdir):
-                          found = True
-                          break
-                      shutil.rmtree(tdir, ignore_errors=True)
 
           if not found or not os.path.exists(out_base):
-              print("NOTE: Base APK not found; preserving existing release assets and uploading Web Creator APK + Web App!")
               open("/tmp/NO_BASE_APK", "w").write("1")
-          else:
-              vcheck = subprocess.run(["gh", "release", "view", "base-apk-vault", "--repo", repo], capture_output=True)
-              if vcheck.returncode != 0:
-                  subprocess.run(["gh", "release", "create", "base-apk-vault", out_base, "--prerelease", "--repo", repo, "--title", "Permanent Base APK Vault (Do Not Delete)", "--notes", "Auto-saved clean base APK."], check=False)
           EOF
 
           if [ ! -f "/tmp/NO_BASE_APK" ]; then
@@ -270,7 +286,6 @@ jobs:
               "$KS_PATH"
           fi
 
-          # Bulletproof Per-File Asset Uploader (Handles GitHub HTTP 422 "already_exists" / half-uploaded asset cleanly without touching ANY other asset!)
           python3 - << 'EOF'
           import glob, os, time, subprocess
 
@@ -279,28 +294,19 @@ jobs:
           subprocess.run(["gh", "release", "edit", "base-apk-vault", "--prerelease", "--repo", repo], check=False)
 
           files = sorted([f for f in glob.glob("/tmp/final_apks/*") if os.path.isfile(f) and os.path.getsize(f) > 0])
-          print("Uploading", len(files), "built assets one-by-one safely into", tag)
-
           for fpath in files:
               fname = os.path.basename(fpath)
-              uploaded = False
               for attempt in range(1, 5):
-                  res = subprocess.run(
-                      ["gh", "release", "upload", tag, fpath, "--clobber", "--repo", repo],
-                      capture_output=True, text=True
-                  )
+                  res = subprocess.run(["gh", "release", "upload", tag, fpath, "--clobber", "--repo", repo], capture_output=True, text=True)
                   if res.returncode == 0:
-                      print(f"  [OK] Uploaded {fname} ({os.path.getsize(fpath):,} bytes)")
-                      uploaded = True
+                      print(f"  [OK] Uploaded {fname}")
                       break
                   err_txt = (res.stderr or "") + (res.stdout or "")
-                  print(f"  [Retry {attempt}/4] {fname}: {err_txt.strip()[:200]}")
-                  # If GitHub returns HTTP 422 (duplicate/stuck draft asset with same filename), delete ONLY that specific filename before re-uploading it immediately!
                   if "422" in err_txt or "already_exists" in err_txt or "Validation Failed" in err_txt:
                       subprocess.run(["gh", "release", "delete-asset", tag, fname, "--yes", "--repo", repo], check=False)
                   time.sleep(3 * attempt)
-              if not uploaded:
-                  raise SystemExit(f"Failed to upload {fname} after 4 attempts")
+              else:
+                  raise SystemExit(f"Failed uploading {fname}")
 
           subprocess.run(["gh", "release", "edit", tag, "--latest", "--repo", repo], check=False)
           EOF
@@ -319,16 +325,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Build Direct Auto-Start Ruby_Web_Creator_PC.exe + Ruby_AI_Studio_PC.exe & Upload Safely
+      - name: Build Exact 1:1 Single-Window Ruby_Web_Creator_PC.exe (Zero CMD, Zero 2nd Window!) & Web App Launcher
         shell: python
         run: |
           import glob, os, time, shutil, zipfile, subprocess, sys
 
-          zips = sorted([z for z in glob.glob("*.zip") if "part" not in z.lower()], key=lambda p: os.path.getmtime(p), reverse=True)
-          for zp in zips:
+          zips = [z for z in glob.glob("*.zip") if os.path.isfile(z) and "part" not in z.lower()]
+          def rank(zp):
+              low = zp.lower()
+              bonus = 10000000000 if "single_window" in low or "exact_apk" in low else 0
+              return bonus + os.path.getmtime(zp)
+          for zp in sorted(zips, key=rank, reverse=True):
               try:
                   with zipfile.ZipFile(zp, "r") as zf:
-                      if any("ruby_web_creator_pc.py" in n or "pc_adai_studio.py" in n for n in zf.namelist()):
+                      if any("ruby_web_creator_pc.py" in n for n in zf.namelist()):
                           zf.extractall(".")
                           break
               except Exception:
@@ -336,12 +346,11 @@ jobs:
 
           subprocess.run([sys.executable, "-m", "pip", "install", "flask", "requests", "pywebview", "pyinstaller"], check=True)
 
-          # 1) Build Ruby_Web_Creator_PC.exe
+          # 1) Build Single-Window Ruby_Web_Creator_PC.exe (--windowed -> ZERO CMD Console, Single APK-Identical Window!)
           rwc_dir = os.path.abspath("pc_ruby_web_creator")
           cmd_rwc = [
               sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed",
               "--name", "Ruby_Web_Creator_PC",
-              "--add-data", "Ruby_Web_Creator_App.html;.",
               "--icon", "app_icon.ico",
               "ruby_web_creator_pc.py"
           ]
@@ -365,8 +374,8 @@ jobs:
           win_zip = os.path.abspath("Ruby_AI_Windows_PC_V13.zip")
           with zipfile.ZipFile(win_zip, "w", zipfile.ZIP_DEFLATED) as wz:
               wz.write(rwc_exe, "Ruby_Web_Creator_PC.exe")
+              wz.write("pc_ruby_web_creator/START_WEB_APP_IN_BROWSER.bat", "START_WEB_APP_IN_BROWSER.bat")
               wz.write(stu_exe, "Ruby_AI_Studio_PC.exe")
-              wz.write("Web_App/Ruby_Web_Creator_App.html", "Ruby_Web_Creator_App.html")
               wz.write("Admin_Panel/Ruby_Manager_Admin.html", "Ruby_Manager_Admin.html")
 
           repo = os.environ["REPO"]
@@ -383,4 +392,4 @@ jobs:
                       subprocess.run(["gh", "release", "delete-asset", tag, fname, "--yes", "--repo", repo], check=False)
                   time.sleep(3 * attempt)
               else:
-                  raise SystemExit(f"Failed to upload {fname}")
+                  raise SystemExit(f"Failed uploading {fname}")
