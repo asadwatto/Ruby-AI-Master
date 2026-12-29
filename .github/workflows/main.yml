@@ -344,13 +344,13 @@ jobs:
               except Exception:
                   pass
 
-          subprocess.run([sys.executable, "-m", "pip", "install", "flask", "requests", "pywebview", "pyinstaller"], check=True)
+          subprocess.run([sys.executable, "-m", "pip", "install", "flask", "requests", "pywebview", "playwright", "pyinstaller"], check=True)
 
           # 1) Build Single-Window Ruby_Web_Creator_PC.exe (--windowed -> ZERO CMD Console, Single APK-Identical Window!)
           rwc_dir = os.path.abspath("pc_ruby_web_creator")
           cmd_rwc = [
               sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed",
-              "--name", "Ruby_Web_Creator_PC",
+              "--name", "Ruby_Web_Creator_PC", "--collect-all", "playwright",
               "--icon", "app_icon.ico",
               "ruby_web_creator_pc.py"
           ]
