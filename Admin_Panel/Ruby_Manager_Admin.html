@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Ruby Manager • Master Control Panel</title>
+  <style>
+    :root {
+      --bg:#04050a; --card:#0c101d; --sub:#131a2e; --bdr:#243256;
+      --rb:#ff1744; --cy:#00e5ff; --gn:#00e676; --gd:#ffc400; --rd:#ff5252; --tx:#f1f5ff; --mu:#8d9fc4;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,-apple-system,sans-serif; }
+    body { background:var(--bg); color:var(--tx); padding:12px 12px 84px; min-height:100vh; }
+    #lock { position:fixed; inset:0; background:radial-gradient(circle at top,#260916 0%,#04050a 75%); display:flex; align-items:center; justify-content:center; z-index:999; }
+    .lbox { width:92%; max-width:360px; background:var(--card); border:1.5px solid var(--rb); border-radius:20px; padding:24px; text-align:center; box-shadow:0 0 36px rgba(255,23,68,0.22); }
+    input,select,textarea { width:100%; background:var(--sub); color:#fff; border:1px solid var(--bdr); border-radius:10px; padding:9px 11px; font-size:12.5px; margin-top:5px; outline:none; }
+    input:focus,select:focus,textarea:focus { border-color:var(--cy); }
+    button { border:none; border-radius:10px; padding:9px 13px; font-weight:700; font-size:12px; color:#fff; cursor:pointer; }
+    .b-rb { background:linear-gradient(90deg,#ff1744,#c51162); }
+    .b-cy { background:linear-gradient(90deg,#00b4d8,#5e60ce); }
+    .b-gn { background:#00a854; }
+    .b-rd { background:#c62828; }
+    .b-dk { background:#18223a; border:1px solid var(--bdr); }
+    .wrap { max-width:980px; margin:0 auto; }
+    .hdr { display:flex; justify-content:space-between; align-items:center; background:var(--card); border:1px solid var(--bdr); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
+    .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:10px; }
+    .st { background:var(--card); border:1px solid var(--bdr); border-radius:12px; padding:9px 6px; text-align:center; }
+    .st b { font-size:17px; color:var(--cy); display:block; }
+    .st span { font-size:10px; color:var(--mu); }
+    .card { background:var(--card); border:1px solid var(--bdr); border-radius:14px; padding:14px; margin-bottom:11px; }
+    h3 { font-size:14px; color:var(--cy); margin-bottom:6px; }
+    label { display:block; font-size:11.5px; color:var(--mu); margin-top:9px; font-weight:600; }
+    .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .item { background:var(--sub); border:1px solid var(--bdr); border-radius:10px; padding:10px; margin-top:8px; font-size:12px; line-height:1.5; word-break:break-all; }
+    .badge { padding:2px 7px; border-radius:99px; font-size:10px; font-weight:700; background:rgba(255,23,68,0.16); color:var(--rb); }
+    .nav { position:fixed; bottom:0; left:0; right:0; background:#070a14; border-top:1px solid var(--bdr); display:grid; grid-template-columns:repeat(5,1fr); padding:7px 6px; gap:4px; z-index:50; }
+    .nav button { background:transparent; color:var(--mu); padding:7px 2px; font-size:10.5px; }
+    .nav button.act { color:#fff; background:var(--rb); }
+    .tab { display:none; } .tab.act { display:block; }
+  </style>
+</head>
+<body>
+<div id="lock">
+  <div class="lbox">
+    <div style="font-size:22px;font-weight:900;color:var(--rb);">RUBY MANAGER</div>
+    <div style="font-size:11.5px;color:var(--mu);margin:4px 0 12px;">Ruby AI Master Control • SSL • Location • Mail</div>
+    <input id="fbInLock" placeholder="Firebase Realtime DB URL" />
+    <input id="pw" type="password" placeholder="Admin Password (Asad1234@)" onkeydown="if(event.key==='Enter')unlock()" />
+    <button class="b-rb" style="width:100%;margin-top:12px;" onclick="unlock()">Unlock Ruby Manager</button>
+    <div id="lerr" style="color:var(--rb);font-size:11.5px;margin-top:8px;"></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <b style="font-size:15px;color:var(--rb);">Ruby Manager • Master Suite</b>
+      <div id="fbBadge" style="font-size:10.5px;color:var(--mu);"></div>
+    </div>
+    <button class="b-dk" onclick="syncAll()">↻ Sync</button>
+  </div>
+
+  <div class="stats">
+    <div class="st"><b id="sAcc">0</b><span>Accounts</span></div>
+    <div class="st"><b id="sQueue">0</b><span>Queue Mails</span></div>
+    <div class="st"><b id="sLogs">0</b><span>API Logs</span></div>
+    <div class="st"><b id="sDev">0</b><span>Devices</span></div>
+  </div>
+
+  <!-- TAB 1: SSL, LOCATION, ADD CARD & ENGINE CONTROLS -->
+  <div id="t1" class="tab act">
+    <div class="card">
+      <h3>🔥 Dynamic Firebase Database Switcher</h3>
+      <div style="display:flex;gap:6px;">
+        <input id="fbUrlBox" placeholder="https://your-project-default-rtdb.firebaseio.com" />
+        <button class="b-gn" style="margin-top:5px;white-space:nowrap;" onclick="saveFirebaseUrl()">Save DB</button>
+      </div>
+      <div style="font-size:10.5px;color:var(--mu);margin-top:5px;">یہاں سے کسی بھی وقت اپنا Firebase Realtime DB لنک بدل کر Save DB کر سکتے ہیں۔</div>
+    </div>
+
+    <div class="card">
+      <h3>🛡 1-Click SSL Pinning, Country Spoofer &amp; Add Card Control</h3>
+      <div class="row2">
+        <div>
+          <label>SSL Pinning Bypass (Trust All + User Certs)</label>
+          <select id="cSsl">
+            <option value="true">ON — Bypass SSL Pinning (Unpinned)</option>
+            <option value="false">OFF — Default SSL</option>
+          </select>
+        </div>
+        <div>
+          <label>Capture Internal API &amp; Session Cookies</label>
+          <select id="cApiLog">
+            <option value="true">ON — Log APIs &amp; Cookies to Cloud</option>
+            <option value="false">OFF</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div>
+          <label>Country / SIM / Locale Spoofer</label>
+          <select id="cCountry">
+            <option value="US">United States (US - America/New_York)</option>
+            <option value="PK">Pakistan (PK - Asia/Karachi)</option>
+            <option value="GB">United Kingdom (GB - Europe/London)</option>
+            <option value="CA">Canada (CA - America/Toronto)</option>
+            <option value="AE">UAE (AE - Asia/Dubai)</option>
+            <option value="DE">Germany (DE - Europe/Berlin)</option>
+            <option value="IN">India (IN - Asia/Kolkata)</option>
+            <option value="OFF">Device Original (No Spoof)</option>
+          </select>
+        </div>
+        <div>
+          <label>Hide Active VPN Flag from App</label>
+          <select id="cHideVpn">
+            <option value="true">ON — Hide VPN / tun0</option>
+            <option value="false">OFF</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div>
+          <label>Add Card / Payment Verification Screen</label>
+          <select id="cCardMode">
+            <option value="skip">Auto-Skip / Back Out of Add Card</option>
+            <option value="pause">Pause Automation When Card Appears</option>
+            <option value="ignore">Ignore</option>
+          </select>
+        </div>
+        <div>
+          <label>Block Built-in App Force-Update &amp; Old Links</label>
+          <select id="cBlkUpd">
+            <option value="true">ON — Kill App ForceUpdate &amp; Old Autorun</option>
+            <option value="false">OFF</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div>
+          <label>Password Mode</label>
+          <select id="cMode">
+            <option value="false">Custom Fixed Password</option>
+            <option value="true">Random Strong Password</option>
+          </select>
+        </div>
+        <div>
+          <label>Default Account Password</label>
+          <input id="cPass" value="Asad1122" />
+        </div>
+      </div>
+
+      <div class="row2">
+        <div>
+          <label>Built-in Unified Mail Box Mode</label>
+          <select id="cProv">
+            <option value="queue">Assigned Queue Mails (1-by-1 Controlled)</option>
+            <option value="ruby">Auto Ruby (19 Domains)</option>
+            <option value="baba">Auto Baba (@downloaderbaba.com)</option>
+            <option value="emerald">Auto Emerald (16 Domains)</option>
+            <option value="clip">Manual Clipboard Only</option>
+          </select>
+        </div>
+        <div>
+          <label>Step Speed (ms — Fast: 280, Safe: 550)</label>
+          <input id="cSpeed" type="number" value="380" min="150" max="2500" />
+        </div>
+      </div>
+
+      <div class="row2">
+        <div>
+          <label>Require License Key Lock</label>
+          <select id="cGate">
+            <option value="false">OFF (Direct Open)</option>
+            <option value="true">ON (Require Key)</option>
+          </select>
+        </div>
+        <div>
+          <label>Remote OTA Update APK URL (Optional)</label>
+          <input id="cOtaUrl" placeholder="https://.../Ruby_AI_Pro_Signed.apk" />
+        </div>
+      </div>
+
+      <label>Optional Migrate All Running Apps to New Firebase URL Remotely</label>
+      <input id="cNextFb" placeholder="Leave blank to keep current Firebase URL" />
+
+      <button class="b-rb" style="width:100%;margin-top:14px;" onclick="pushMasterConfig()">⚡ Push Live Settings to Ruby AI</button>
+      <div id="cMsg" style="font-size:12px;color:var(--gn);margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: ASSIGNED MAIL QUEUE + LIVE OTP TESTER -->
+  <div id="t2" class="tab">
+    <div class="card">
+      <h3>✉ Ruby AI Unified Mail Queue (1-by-1 Controlled Mails)</h3>
+      <div style="font-size:11.5px;color:var(--mu);">یہاں اپنی میل لسٹ ڈالیں یا جنریٹ کریں تاکہ Ruby AI اپنی مرضی سے رینڈم میل نہ لگائے بلکہ ترتیب وار #1, #2, #3 استعمال کرے۔</div>
+      <div class="row2" style="margin-top:8px;">
+        <input id="qPrefix" value="afqcf" placeholder="Prefix" />
+        <select id="qDom">
+          <option value="gmail.cfd">@gmail.cfd (Ruby)</option>
+          <option value="gemail.cfd">@gemail.cfd (Ruby)</option>
+          <option value="flashysl.sbs">@flashysl.sbs (Ruby)</option>
+          <option value="downloaderbaba.com">@downloaderbaba.com (Baba)</option>
+          <option value="rommiui.com">@rommiui.com (Emerald)</option>
+        </select>
+      </div>
+      <button class="b-cy" style="width:100%;margin-top:8px;" onclick="fillBatchQueue()">+ Generate 50 Sequential Mails into Box</button>
+      <textarea id="mailQueueBox" rows="7" placeholder="One email per line..."></textarea>
+      <button class="b-gn" style="width:100%;margin-top:8px;" onclick="pushMailQueue()">Push Mail Queue to Ruby AI</button>
+    </div>
+
+    <div class="card">
+      <h3>⚡ Quick Single Mail &amp; 6-Digit OTP Checker</h3>
+      <select id="mProv">
+        <option value="ruby">Ruby Mail (19 Domains)</option>
+        <option value="baba">Baba Mail (@downloaderbaba.com)</option>
+        <option value="emerald">Emerald 1TimeTech (16 Domains)</option>
+      </select>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button class="b-cy" style="flex:1;" onclick="genQuickMail()">+ New Mail</button>
+        <button class="b-gn" style="flex:1;" onclick="checkQuickOtp()">Check OTP</button>
+      </div>
+      <input id="curMail" readonly placeholder="Generated email..." onclick="cpVal(this.value)" />
+      <div id="otpBox" class="item" style="color:var(--gn);">Ready</div>
+    </div>
+  </div>
+
+  <!-- TAB 3: CAPTURED API & COOKIE EXTRACTOR -->
+  <div id="t3" class="tab">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3>📡 Extracted Steps, Endpoints &amp; Session Cookies</h3>
+        <button class="b-dk" onclick="clearApiLogs()">Clear Logs</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--mu);">جب SSL Bypass اور API Logger آن ہوں گے تو ایپ کے اندر کے سیشن کوکیز، GraphQL/WebView URLs اور سٹیپس یہاں لائیو آئیں گے۔</div>
+      <div id="apiLogList"></div>
+    </div>
+  </div>
+
+  <!-- TAB 4: SAVED ACCOUNTS -->
+  <div id="t4" class="tab">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <h3>🗄 Completed Accounts</h3>
+        <div style="display:flex;gap:6px;">
+          <button class="b-gn" onclick="copyAllAcc()">Copy All</button>
+          <button class="b-dk" onclick="exportAccTxt()">.TXT</button>
+        </div>
+      </div>
+      <input id="qAcc" placeholder="Search email, password, variant..." oninput="renderAcc()" />
+      <div id="accList"></div>
+    </div>
+  </div>
+
+  <!-- TAB 5: KEYS & DEVICES -->
+  <div id="t5" class="tab">
+    <div class="card">
+      <h3>🔑 Create Single / Bulk License Keys</h3>
+      <div class="row2">
+        <input id="kPref" value="Ruby" placeholder="Prefix" />
+        <input id="kQty" type="number" value="1" min="1" max="50" />
+      </div>
+      <select id="kDur">
+        <option value="3600">1 Hour</option>
+        <option value="86400" selected>1 Day</option>
+        <option value="604800">7 Days</option>
+        <option value="2592000">30 Days</option>
+        <option value="0">Lifetime</option>
+      </select>
+      <button class="b-rb" style="width:100%;margin-top:8px;" onclick="makeKey()">+ Create &amp; Copy Keys</button>
+      <div id="keyList"></div>
+    </div>
+
+    <div class="card">
+      <h3>📱 Connected Devices (Block / Unblock)</h3>
+      <div id="devList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="nav">
+  <button class="act" onclick="sw(1,this)">Controls</button>
+  <button onclick="sw(2,this)">Mail Queue</button>
+  <button onclick="sw(3,this)">API Logs</button>
+  <button onclick="sw(4,this)">Accounts</button>
+  <button onclick="sw(5,this)">Keys/Devs</button>
+</div>
+
+<script>
+  const DEF_FB = "https://asad-admin-8dc04-default-rtdb.firebaseio.com";
+  const RUBY = ["gemail.cfd","gmail.cfd","cemail.cfd","amail.cfd","pemail.cfd","demail.cfd","mylife.cfd","shaja.cfd","flashysl.sbs","subsb.sbs"];
+  const EMERALD = ["rommiui.com","oemails.com","yanemail.com","gmail10p.com","owinero.com","oegmail.com"];
+  const ONETIME_KEY = "b9db03078622";
+
+  let FB = (localStorage.getItem("ruby_fb_url") || DEF_FB).replace(/\/+$/, "");
+  document.getElementById("fbInLock").value = FB;
+  document.getElementById("fbUrlBox").value = FB;
+  document.getElementById("fbBadge").textContent = FB;
+
+  let accs = [], keysObj = {}, devs = {}, apiLogs = [], emBoxId = "";
+
+  function cpVal(t) {
+    if (!t) return;
+    if (window.NativeBridge) window.NativeBridge.copyText(t);
+    else { navigator.clipboard.writeText(t); alert("Copied!"); }
+  }
+
+  async function req(m, u, b) {
+    try {
+      if (window.NativeBridge) {
+        const r = window.NativeBridge.httpReq(m, u, b ? JSON.stringify(b) : "");
+        return JSON.parse(r);
+      }
+      const r = await fetch(u, { method:m, headers:{"Content-Type":"application/json"}, body:b ? JSON.stringify(b) : undefined });
+      return await r.json();
+    } catch (e) { return null; }
+  }
+
+  function saveFirebaseUrl() {
+    const v = document.getElementById("fbUrlBox").value.trim().replace(/\/+$/, "");
+    if (!v.startsWith("https://")) { alert("Enter valid https:// Firebase URL"); return; }
+    FB = v;
+    localStorage.setItem("ruby_fb_url", FB);
+    document.getElementById("fbInLock").value = FB;
+    document.getElementById("fbBadge").textContent = FB;
+    syncAll();
+    alert("Switched Ruby Manager to: " + FB);
+  }
+
+  function unlock() {
+    const lockFb = document.getElementById("fbInLock").value.trim().replace(/\/+$/, "");
+    if (lockFb.startsWith("https://")) {
+      FB = lockFb;
+      localStorage.setItem("ruby_fb_url", FB);
+      document.getElementById("fbUrlBox").value = FB;
+      document.getElementById("fbBadge").textContent = FB;
+    }
+    if (document.getElementById("pw").value === "Asad1234@") {
+      document.getElementById("lock").style.display = "none";
+      syncAll();
+      setInterval(syncAll, 12000);
+    } else {
+      document.getElementById("lerr").textContent = "Invalid Password!";
+    }
+  }
+
+  function sw(n, btn) {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("act"));
+    document.querySelectorAll(".nav button").forEach(b => b.classList.remove("act"));
+    document.getElementById("t" + n).classList.add("act");
+    btn.classList.add("act");
+  }
+
+  async function syncAll() {
+    const c = (await req("GET", FB + "/ruby_v1/config.json")) || (await req("GET", FB + "/adai_v8/config.json"));
+    if (c) {
+      if (typeof c.ssl_bypass === "boolean") document.getElementById("cSsl").value = String(c.ssl_bypass);
+      if (typeof c.api_logger === "boolean") document.getElementById("cApiLog").value = String(c.api_logger);
+      if (c.spoof_country) document.getElementById("cCountry").value = c.spoof_country;
+      if (typeof c.hide_vpn === "boolean") document.getElementById("cHideVpn").value = String(c.hide_vpn);
+      if (c.card_mode) document.getElementById("cCardMode").value = c.card_mode;
+      if (typeof c.block_updates === "boolean") document.getElementById("cBlkUpd").value = String(c.block_updates);
+      if (typeof c.rand_pass_mode === "boolean") document.getElementById("cMode").value = String(c.rand_pass_mode);
+      if (c.custom_pass) document.getElementById("cPass").value = c.custom_pass;
+      if (c.step_delay_ms) document.getElementById("cSpeed").value = c.step_delay_ms;
+      if (c.api_mail_prov) document.getElementById("cProv").value = c.api_mail_prov;
+      if (typeof c.require_key_gate === "boolean") document.getElementById("cGate").value = String(c.require_key_gate);
+      if (c.ota_url) document.getElementById("cOtaUrl").value = c.ota_url;
+    }
+
+    const q = await req("GET", FB + "/ruby_v1/mail_queue.json");
+    const qArr = Array.isArray(q) ? q : (q ? Object.values(q) : []);
+    document.getElementById("sQueue").textContent = qArr.length;
+    if (qArr.length && !document.getElementById("mailQueueBox").value.trim()) {
+      document.getElementById("mailQueueBox").value = qArr.join("\n");
+    }
+
+    const logs = await req("GET", FB + "/ruby_v1/api_logs.json");
+    apiLogs = logs ? Object.values(logs).sort((a,b) => (b.ts||0)-(a.ts||0)) : [];
+    document.getElementById("sLogs").textContent = apiLogs.length;
+    document.getElementById("apiLogList").innerHTML = apiLogs.length ? apiLogs.slice(0, 50).map(l => `
+      <div class="item" onclick="cpVal(this.innerText)">
+        <b style="color:var(--gd)">[${l.step || 'STEP'}]</b> <span style="color:var(--cy)">${l.url || ''}</span><br/>
+        <span>Cookies/Auth: ${l.cookies || '-'}</span><br/>
+        <span style="color:var(--mu);font-size:11px;">${l.note || ''}</span>
+      </div>`).join("") : '<div class="item">No API logs captured yet.</div>';
+
+    const a = await req("GET", FB + "/adai_v8/accounts.json");
+    accs = a ? Object.values(a).sort((x,y) => (y.ts||0)-(x.ts||0)) : [];
+    document.getElementById("sAcc").textContent = accs.length;
+    renderAcc();
+
+    keysObj = (await req("GET", FB + "/adai_v8/keys.json")) || {};
+    document.getElementById("keyList").innerHTML = Object.values(keysObj).map(k => `
+      <div class="item">
+        <b style="color:var(--gd)" onclick="cpVal('${k.key}')">${k.key}</b>
+        <span style="float:right;color:${k.revoked ? 'var(--rd)' : 'var(--gn)'}">${k.revoked ? 'REVOKED' : (k.bound_hwid ? 'BOUND' : 'UNUSED')}</span><br/>
+        HWID: <span style="color:var(--mu)">${k.bound_hwid || 'Waiting 1st Login'}</span>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <button class="b-dk" onclick="resetKeyHwid('${k.key}')">Reset HWID</button>
+          <button class="b-rd" onclick="delKey('${k.key}')">Delete</button>
+        </div>
+      </div>`).join("");
+
+    devs = (await req("GET", FB + "/adai_v8/devices.json")) || {};
+    document.getElementById("sDev").textContent = Object.keys(devs).length;
+    document.getElementById("devList").innerHTML = Object.values(devs).map(d => `
+      <div class="item">
+        <b>${d.model || d.hwid}</b>
+        <span style="float:right;color:${d.blocked ? 'var(--rd)' : 'var(--gn)'}">${d.blocked ? 'BLOCKED' : 'ONLINE'}</span><br/>
+        HWID: <span style="color:var(--mu)">${d.hwid}</span> • Country: ${d.country || 'US'} • Accounts: <b>${d.completed || 0}</b><br/>
+        <button class="${d.blocked ? 'b-gn' : 'b-rd'}" style="margin-top:6px;" onclick="togBlk('${d.hwid}', ${!d.blocked})">
+          ${d.blocked ? 'Unblock Device' : 'Block / Kick Device'}
+        </button>
+      </div>`).join("");
+  }
+
+  function renderAcc() {
+    const q = (document.getElementById("qAcc").value || "").toLowerCase();
+    const fl = accs.filter(x => !q || (x.email||"").toLowerCase().includes(q) || (x.variant||"").toLowerCase().includes(q));
+    document.getElementById("accList").innerHTML = fl.length ? fl.map((x,i) => `
+      <div class="item" onclick="cpVal('${x.email} | ${x.password} | ${x.dob}')">
+        <b style="color:var(--cy)">#${i+1} ${x.email || '-'}</b> <span class="badge" style="float:right">${x.variant || 'RUBY AI'}</span><br/>
+        Pass: <b>${x.password || '-'}</b> • DOB: ${x.dob || '-'}<br/>
+        <span style="color:var(--mu);font-size:11px;">Old Removed: ${x.old_deleted_email || '-'} (Tap to Copy)</span>
+      </div>`).join("") : '<div class="item">No saved accounts yet.</div>';
+  }
+
+  async function pushMasterConfig() {
+    const cfg = {
+      ssl_bypass: document.getElementById("cSsl").value === "true",
+      api_logger: document.getElementById("cApiLog").value === "true",
+      spoof_country: document.getElementById("cCountry").value,
+      hide_vpn: document.getElementById("cHideVpn").value === "true",
+      card_mode: document.getElementById("cCardMode").value,
+      block_updates: document.getElementById("cBlkUpd").value === "true",
+      rand_pass_mode: document.getElementById("cMode").value === "true",
+      custom_pass: document.getElementById("cPass").value.trim() || "Asad1122",
+      step_delay_ms: Math.max(150, parseInt(document.getElementById("cSpeed").value, 10) || 380),
+      api_mail_prov: document.getElementById("cProv").value,
+      require_key_gate: document.getElementById("cGate").value === "true",
+      ota_url: document.getElementById("cOtaUrl").value.trim(),
+      migrate_fb_url: document.getElementById("cNextFb").value.trim().replace(/\/+$/, ""),
+      updated_at: Date.now()
+    };
+    await req("PUT", FB + "/ruby_v1/config.json", cfg);
+    await req("PUT", FB + "/adai_v8/config.json", cfg);
+    document.getElementById("cMsg").textContent = "✓ Live Settings Pushed to All Ruby AI Apps!";
+  }
+
+  function fillBatchQueue() {
+    const p = document.getElementById("qPrefix").value.trim() || "ruby";
+    const d = document.getElementById("qDom").value;
+    const list = [];
+    for (let i = 1; i <= 50; i++) list.push(`${p}${100 + i}@${d}`);
+    document.getElementById("mailQueueBox").value = list.join("\n");
+  }
+
+  async function pushMailQueue() {
+    const lines = document.getElementById("mailQueueBox").value.split(/\r?\n/).map(s => s.trim()).filter(s => s.includes("@"));
+    await req("PUT", FB + "/ruby_v1/mail_queue.json", lines);
+    document.getElementById("sQueue").textContent = lines.length;
+    alert("Pushed " + lines.length + " sequential mails to Ruby AI!");
+  }
+
+  async function clearApiLogs() {
+    await req("DELETE", FB + "/ruby_v1/api_logs.json");
+    syncAll();
+  }
+
+  function copyAllAcc() {
+    cpVal(accs.map(x => `${x.email} | ${x.password} | ${x.dob} | ${x.variant || 'RUBY-AI'}`).join("\n"));
+  }
+
+  function exportAccTxt() {
+    const txt = accs.map(x => `${x.email} | ${x.password} | ${x.dob} | ${x.variant || 'RUBY-AI'}`).join("\n");
+    const blob = new Blob([txt], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "Ruby_AI_Accounts.txt";
+    a.click();
+  }
+
+  async function makeKey() {
+    const pref = (document.getElementById("kPref").value.trim() || "Ruby").replace(/[^a-zA-Z0-9]/g, "");
+    const qty = Math.min(50, Math.max(1, parseInt(document.getElementById("kQty").value, 10) || 1));
+    const dur = parseInt(document.getElementById("kDur").value, 10) || 0;
+    const made = [];
+    for (let i = 0; i < qty; i++) {
+      const k = pref + "-" + Math.random().toString(36).substring(2, 8).toUpperCase();
+      await req("PUT", FB + "/adai_v8/keys/" + encodeURIComponent(k) + ".json", { key:k, duration_sec:dur, bound_hwid:"", activated_at:0, expires_at:0, revoked:false });
+      made.push(k);
+    }
+    cpVal(made.join("\n"));
+    syncAll();
+  }
+
+  async function resetKeyHwid(k) {
+    if (!keysObj[k]) return;
+    keysObj[k].bound_hwid = "";
+    keysObj[k].expires_at = 0;
+    await req("PUT", FB + "/adai_v8/keys/" + encodeURIComponent(k) + ".json", keysObj[k]);
+    syncAll();
+  }
+
+  async function delKey(k) {
+    await req("DELETE", FB + "/adai_v8/keys/" + encodeURIComponent(k) + ".json");
+    syncAll();
+  }
+
+  async function togBlk(hwid, blk) {
+    if (!devs[hwid]) return;
+    devs[hwid].blocked = blk;
+    await req("PUT", FB + "/adai_v8/devices/" + hwid + ".json", devs[hwid]);
+    syncAll();
+  }
+
+  function swap1T(s) {
+    const a = s.split("");
+    for (let i = 0; i < a.length - 1; i += 2) { const t = a[i]; a[i] = a[i+1]; a[i+1] = t; }
+    return a.join("");
+  }
+  function enc1T(plain) {
+    const b1 = btoa(plain);
+    return swap1T(btoa(swap1T(b1) + ONETIME_KEY));
+  }
+  function dec1T(obf) {
+    if (!obf) return "";
+    let b2 = swap1T(obf.trim());
+    while (b2.length % 4) b2 += "=";
+    let mid = atob(b2);
+    if (mid.endsWith(ONETIME_KEY)) mid = mid.slice(0, -ONETIME_KEY.length);
+    let b1 = swap1T(mid);
+    while (b1.length % 4) b1 += "=";
+    return atob(b1);
+  }
+
+  async function genQuickMail() {
+    const p = document.getElementById("mProv").value;
+    const u = "rb" + Math.random().toString(36).slice(2, 8);
+    let m = "";
+    if (p === "baba") m = u + "@downloaderbaba.com";
+    else if (p === "emerald") {
+      m = u + "@" + EMERALD[Math.floor(Math.random() * EMERALD.length)];
+      if (window.NativeBridge) {
+        const pe = encodeURIComponent(enc1T("{}"));
+        const r = window.NativeBridge.httpReq("POST", "https://mail-server.1timetech.com/api/email?params=" + pe, JSON.stringify({ params: enc1T(JSON.stringify({ email: m })) }));
+        try { emBoxId = JSON.parse(dec1T(JSON.parse(r).data)).id || ""; } catch (e) {}
+      }
+    } else m = u + "@" + RUBY[Math.floor(Math.random() * RUBY.length)];
+    document.getElementById("curMail").value = m;
+    cpVal(m);
+    document.getElementById("otpBox").textContent = "Copied New Mail: " + m;
+  }
+
+  async function checkQuickOtp() {
+    const m = document.getElementById("curMail").value.trim();
+    if (!m) return;
+    document.getElementById("otpBox").textContent = "Checking inbox for " + m + "...";
+    let raw = "";
+    if (m.endsWith("@downloaderbaba.com")) {
+      const u = "https://downloaderbaba.com/worker/?email=" + encodeURIComponent(m);
+      raw = window.NativeBridge ? window.NativeBridge.httpReq("GET", u, "") : JSON.stringify(await req("GET", u));
+    } else if (EMERALD.some(d => m.endsWith("@" + d)) && window.NativeBridge && emBoxId) {
+      const tok = encodeURIComponent(enc1T(JSON.stringify({ email: m })));
+      const r = window.NativeBridge.httpReq("GET", `https://mail-server.1timetech.com/api/email/${emBoxId}/messages?params=${tok}`, "");
+      try { raw = dec1T(JSON.parse(r).data); } catch (e) {}
+    } else {
+      const u = "http://62.169.24.220:3000/get-messages/" + m;
+      raw = window.NativeBridge ? window.NativeBridge.httpReq("GET", u, "") : "";
+    }
+    const mt = (raw || "").match(/\b(\d{6})\b/);
+    if (mt) {
+      cpVal(mt[1]);
+      document.getElementById("otpBox").textContent = "✓ 6-Digit OTP Found & Copied: " + mt[1];
+    } else {
+      document.getElementById("otpBox").textContent = "No 6-digit OTP yet (tap Check OTP again in 2s).";
+    }
+  }
+</script>
+</body>
+</html>

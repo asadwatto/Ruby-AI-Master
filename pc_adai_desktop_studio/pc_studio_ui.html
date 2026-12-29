@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AsadMods • AD AI Studio PC (V8)</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --card: #0a101d;
+      --sub: #111a2e;
+      --bdr: #1f3052;
+      --cy: #00e5ff;
+      --gn: #00e676;
+      --gd: #ffc400;
+      --rd: #ff5252;
+      --tx: #eef4ff;
+      --mu: #8ea1c4;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--tx); padding: 16px; }
+    .top {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--card); border: 1px solid var(--bdr); border-radius: 16px;
+      padding: 14px 18px; margin-bottom: 16px;
+    }
+    .grid { display: grid; grid-template-columns: 360px 1fr; gap: 16px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--bdr); border-radius: 16px; padding: 16px; }
+    h3 { font-size: 15px; color: var(--cy); margin-bottom: 8px; }
+    label { display: block; font-size: 11.5px; color: var(--mu); margin-top: 10px; font-weight: 600; }
+    input, select {
+      width: 100%; background: var(--sub); color: #fff; border: 1px solid var(--bdr);
+      border-radius: 10px; padding: 9px 11px; font-size: 12.5px; margin-top: 5px; outline: none;
+    }
+    button {
+      border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700;
+      font-size: 12px; color: #fff; cursor: pointer;
+    }
+    .b-cy { background: linear-gradient(90deg, #00b4d8, #7209b7); }
+    .b-gn { background: #00a854; }
+    .b-gd { background: linear-gradient(90deg, #ff9100, #ff3d00); }
+    .b-rd { background: #c62828; }
+    .b-dk { background: #18233c; border: 1px solid var(--bdr); }
+    .step-box {
+      background: var(--sub); border: 1px solid var(--bdr); border-radius: 11px;
+      padding: 10px 12px; margin-top: 8px; font-size: 12px; line-height: 1.55;
+    }
+    .badge { padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; background: rgba(0,229,255,0.14); color: var(--cy); }
+  </style>
+</head>
+<body>
+
+<div class="top">
+  <div>
+    <b style="font-size:17px;color:var(--cy);">Ruby AI & Web Creator Studio (PC + Browser Web App)</b>
+    <div style="font-size:11.5px;color:var(--mu);">8-Step Automated Meta AI Creator • Direct Accounts Center Contact Info • Ruby + Baba + Emerald APIs</div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <span class="badge" id="stBadge">Idle • Ready</span>
+    <a href="/admin" target="_blank"><button class="b-gd">Open Admin Pro</button></a>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h3>⚙ 8-Step Auto Configuration</h3>
+    <label>1st Signup Email Engine (Step 1 &amp; 4 — Deleted in Step 7)</label>
+    <select id="p1">
+      <option value="ruby" selected>Ruby Mail (19 Domains — .cfd / .sbs)</option>
+      <option value="emerald">Emerald 1TimeTech (16 Domains)</option>
+    </select>
+
+    <label>2nd Final Email Engine (Step 5 &amp; 6 — Kept on Account)</label>
+    <select id="p2">
+      <option value="baba" selected>Baba Mail (@downloaderbaba.com — Meta Verified)</option>
+      <option value="ruby">Ruby Mail</option>
+      <option value="emerald">Emerald 1TimeTech</option>
+    </select>
+
+    <label>Account Password</label>
+    <input id="pw" value="asad1122" />
+
+    <label>Password Mode</label>
+    <select id="rmode">
+      <option value="false">Fixed Custom Password</option>
+      <option value="true">Random Strong Password Per Account</option>
+    </select>
+
+    <div style="display:flex;gap:8px;margin-top:14px;">
+      <button class="b-cy" style="flex:1;" onclick="startNewRound()">⚡ Start 8-Step Auto Round</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button class="b-dk" style="flex:1;" onclick="jumpDirectContactInfo()">✉ Contact Info</button>
+      <button class="b-gd" style="flex:1;" onclick="jumpPayWallet()">💳 Meta Pay Wallet</button>
+      <button class="b-rd" style="flex:1;" onclick="clearAndResetMeta()">Clear Data &amp; Reset</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>📡 Live Session &amp; API OTP Monitor</h3>
+    <div class="step-box">
+      <b>Step 1 Mail (Temp / To Delete):</b> <span id="m1" style="color:var(--cy);">-</span>
+      • <b>OTP 1:</b> <span id="o1" style="color:var(--gn);font-weight:800;">Waiting</span><br/>
+      <b>Step 5 Mail (Final Account):</b> <span id="m2" style="color:var(--gd);">-</span>
+      • <b>OTP 2:</b> <span id="o2" style="color:var(--gn);font-weight:800;">Waiting</span><br/>
+      <b>Password:</b> <span id="curPw">asad1122</span> • <b>DOB (1971-1999):</b> <span id="curDob">-</span>
+    </div>
+
+    <div class="step-box" id="logBox" style="min-height:190px;font-family:monospace;color:#c8d8f6;">
+      [Ready] Click "⚡ Start 8-Step Auto Round" to generate Ruby + Baba pair, open the Live Meta Runner window, auto-fill signup, jump directly to Accounts Center Contact Info, add 2nd email, delete 1st email, and sync to Firebase Admin!
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:10px;">
+      <button class="b-gn" onclick="manualSaveCloud()">✓ Force Save Current Account to Admin Cloud</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let curState = {}, loopTimer = null;
+
+  function log(msg) {
+    const b = document.getElementById("logBox");
+    const ts = new Date().toLocaleTimeString();
+    b.innerHTML = `[${ts}] ${msg}<br/>` + b.innerHTML;
+  }
+
+  async function startNewRound() {
+    const r = await fetch("/api/gen_pair", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        first_provider: document.getElementById("p1").value,
+        second_provider: document.getElementById("p2").value,
+        password: document.getElementById("pw").value.trim() || "asad1122",
+        random_pass: document.getElementById("rmode").value === "true"
+      })
+    });
+    const j = await r.json();
+    curState = j.state || {};
+    document.getElementById("m1").textContent = curState.primary_email || "-";
+    document.getElementById("m2").textContent = curState.second_email || "-";
+    document.getElementById("curPw").textContent = curState.password || "-";
+    document.getElementById("curDob").textContent = curState.dob || "-";
+    document.getElementById("o1").textContent = "Polling...";
+    document.getElementById("o2").textContent = "Polling...";
+    log(`Generated Pair -> 1st: ${curState.primary_email} | 2nd: ${curState.second_email}`);
+
+    await fetch("/api/launch_meta_window", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://www.meta.ai/", clear_cookies: true })
+    });
+    if (loopTimer) clearInterval(loopTimer);
+    loopTimer = setInterval(runTick, 2200);
+  }
+
+  async function jumpDirectContactInfo() {
+    curState.jumped_ac = true;
+    await fetch("/api/launch_meta_window", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://accountscenter.meta.com/personal_info/contact_points/", clear_cookies: false })
+    });
+    log("Jumped directly to Accounts Center Contact Info!");
+  }
+
+  async function clearAndResetMeta() {
+    await fetch("/api/launch_meta_window", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://www.meta.ai/", clear_cookies: true })
+    });
+    log("Cleared Meta session cookies & reopened clean login!");
+  }
+
+  async function runTick() {
+    if (!curState.primary_email) return;
+    const rp = await fetch("/api/poll_otps", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(curState)
+    });
+    const jp = await rp.json();
+    if (jp.otp1) { curState.otp1 = jp.otp1; document.getElementById("o1").textContent = jp.otp1; }
+    if (jp.otp2) { curState.otp2 = jp.otp2; document.getElementById("o2").textContent = jp.otp2; }
+
+    const rt = await fetch("/api/step_tick", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(curState)
+    });
+    const jt = await rt.json();
+    document.getElementById("stBadge").textContent = jt.status || "Running";
+    if (jt.status === "EMAIL_DELETED" || jp.removed_notice) {
+      log(`✓ Old Email Deleted & Account Completed: ${curState.second_email} | ${curState.password}`);
+      clearInterval(loopTimer);
+    }
+  }
+
+  async function manualSaveCloud() {
+    const r = await fetch("/api/save_account", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(curState)
+    });
+    const j = await r.json();
+    log(j.ok ? "✓ Saved to Firebase Admin Cloud!" : "Save skipped (generate a round first).");
+  }
+
+  async function jumpPayWallet() {
+    await fetch("/api/launch_meta_window", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ url: "https://accountscenter.meta.com/meta_pay_wallet/" })
+    });
+  }
+</script>
+</body>
+</html>
