@@ -119,11 +119,18 @@ jobs:
                       print("Extracting target V14 bundle:", zp)
                       zf.extractall(".")
                       break
+          import ast
           for sp in ("scripts/build_adai_apk.py", "scripts/build_ruby_apk.py"):
               if os.path.exists(sp):
                   sc = open(sp, "r", encoding="utf-8", errors="ignore").read()
                   sc = sc.replace(', "--v4-signing-enabled", "false"', '').replace('"--v4-signing-enabled", "false", ', '')
+                  sc = sc.replace(
+                      'new_pkg="com.adaiapps.pro", "com.adaiapps.stelv1", "com.rubyai.clv3",',
+                      'new_pkg="com.adaiapps.stelv1",'
+                  )
+                  ast.parse(sc)
                   open(sp, "w", encoding="utf-8").write(sc)
+                  print(f"[VERIFIED SYNTAX OK] {sp}")
           EOF
 
           curl -fsSL -L -o /tmp/baksmali.jar "https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar" ||             curl -fsSL -L -o /tmp/baksmali.jar "https://bitbucket.org/JesusFreke/smali/downloads/baksmali-2.5.2.jar" || true
