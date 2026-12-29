@@ -19,34 +19,6 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Auto-Clean Old Extra Root ZIPs (Keep ONLY RUBY_AI_V14 Bundle, Keep All Releases Safe!)
-        run: |
-          python3 - << 'EOF'
-          import glob, os, subprocess
-          zips = [z for z in glob.glob("*.zip") if os.path.isfile(z) and "part" not in z.lower()]
-          if len(zips) > 1:
-              def rank(zp):
-                  low = zp.lower()
-                  bonus = 10000000000 if ("ruby_ai_v14" in low or "mail_studio_float" in low) else 0
-                  return bonus + os.path.getmtime(zp)
-              zips_sorted = sorted(zips, key=rank, reverse=True)
-              keep = zips_sorted[0]
-              to_remove = zips_sorted[1:]
-              print("Keeping ONLY latest V14 bundle:", keep)
-              print("Removing older root ZIPs:", to_remove)
-              for old_z in to_remove:
-                  subprocess.run(["git", "rm", "-f", "--ignore-unmatch", old_z], check=False)
-                  if os.path.exists(old_z):
-                      os.remove(old_z)
-              st = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
-              if st:
-                  branch = os.environ.get("GITHUB_REF_NAME") or "main"
-                  subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
-                  subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
-                  subprocess.run(["git", "commit", "-m", f"chore: keep only {keep} [skip ci]"], check=True)
-                  subprocess.run(["git", "push", "origin", f"HEAD:{branch}"], check=False)
-          EOF
-
       - name: Clean Action Artifacts & Create Versioned Ruby V14 Release (Keep All Old Releases Safe!)
         id: prep
         env:
@@ -77,13 +49,21 @@ jobs:
           - **Ruby Web Creator (With Mail Studio Floating Dial Box + Direct Contact Info)**: \`Ruby_Web_Creator.apk\` (\`com.rubyai.webcreator\`)
           - **Local .BAT Web App (\`http://127.0.0.1:50727/studio\`)**: \`Ruby_Web_Creator_Local_50727_WebApp.zip\`
           - **Single-Window Windows Desktop EXE**: \`Ruby_Web_Creator_PC.exe\`
-          - **4 Non-Conflicting Ruby AI APKs**: \`Ruby_AI_Pro_Separate_Signed.apk\` (\`com.rubyai.pro\`), \`Ruby_AI_Clone1_Signed.apk\` (\`com.rubyai.clv1\`), \`Ruby_AI_Clone2_Signed.apk\` (\`com.rubyai.clv2\`), \`Ruby_AI_Clone3_Signed.apk\` (\`com.rubyai.clv3\`)
-          - **Unified Asad Admin V1**: \`Asad_Admin_Ruby.apk\` & \`Asad_Admin_Panel.html\`"
+          - **4 Non-Conflicting Ruby AI APKs (Separate Icons, Names & Packages)**:
+            - \`Ruby_AI_Pro_Separate_Signed.apk\` (\`Ruby AI Pro\` — \`com.rubyai.pro\`)
+            - \`Ruby_AI_Clone1_Signed.apk\` (\`Ruby AI C1\` — \`com.rubyai.clv1\`)
+            - \`Ruby_AI_Clone2_Signed.apk\` (\`Ruby AI C2\` — \`com.rubyai.clv2\`)
+            - \`Ruby_AI_Clone3_Signed.apk\` (\`Ruby AI C3\` — \`com.rubyai.clv3\`)
+          - **Unified Asad Admin V1**: \`Asad_Admin_Ruby.apk\` (\`com.rubymanager.admin\`) & \`Asad_Admin_Panel.html\`"
 
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$REPO"               --title "Ruby AI V14 — Mail Studio Floating Dial + Local 50727 WebApp + PC EXE (#${RUN_NO})"               --notes "$NOTES"
+            gh release edit "$TAG" --repo "$REPO" \
+              --title "Ruby AI V14 — Mail Studio Floating Dial + Local 50727 WebApp + PC EXE (#${RUN_NO})" \
+              --notes "$NOTES"
           else
-            gh release create "$TAG" --repo "$REPO"               --title "Ruby AI V14 — Mail Studio Floating Dial + Local 50727 WebApp + PC EXE (#${RUN_NO})"               --notes "$NOTES"
+            gh release create "$TAG" --repo "$REPO" \
+              --title "Ruby AI V14 — Mail Studio Floating Dial + Local 50727 WebApp + PC EXE (#${RUN_NO})" \
+              --notes "$NOTES"
           fi
           echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -98,16 +78,20 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
+
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Build Ruby_Web_Creator.apk, 4 Unique Clones, Unified Asad Admin & 50727 WebApp ZIP
+
+      - name: Extract V14 Bundle, Install Smali Tools & Compile Core APKs
         run: |
           set -e
           pip install pillow
+          sudo apt-get update -qq && sudo apt-get install -y -qq smali || true
+
           python3 - << 'EOF'
-          import glob, os, zipfile
+          import ast, glob, os, zipfile
           zips = [z for z in glob.glob("*.zip") if os.path.isfile(z) and "part" not in z.lower()]
           def rank(zp):
               low = zp.lower()
@@ -119,7 +103,7 @@ jobs:
                       print("Extracting target V14 bundle:", zp)
                       zf.extractall(".")
                       break
-          import ast
+
           for sp in ("scripts/build_adai_apk.py", "scripts/build_ruby_apk.py"):
               if os.path.exists(sp):
                   sc = open(sp, "r", encoding="utf-8", errors="ignore").read()
@@ -128,13 +112,23 @@ jobs:
                       'new_pkg="com.adaiapps.pro", "com.adaiapps.stelv1", "com.rubyai.clv3",',
                       'new_pkg="com.adaiapps.stelv1",'
                   )
+                  # Register all Ruby & AD AI clone packages in KNOWN_CLONE_PKGS so manifest normalizer handles any vault APK cleanly
+                  sc = sc.replace(
+                      '"com.rubyai.clv2",',
+                      '"com.rubyai.clv2", "com.rubyai.clv3", "com.adaiapps.pro",'
+                  )
                   ast.parse(sc)
                   open(sp, "w", encoding="utf-8").write(sc)
-                  print(f"[VERIFIED SYNTAX OK] {sp}")
+                  print(f"[SYNTAX OK] {sp}")
           EOF
 
-          curl -fsSL -L -o /tmp/baksmali.jar "https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar" ||             curl -fsSL -L -o /tmp/baksmali.jar "https://bitbucket.org/JesusFreke/smali/downloads/baksmali-2.5.2.jar" || true
-          curl -fsSL -L -o /tmp/smali.jar "https://repo1.maven.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar" ||             curl -fsSL -L -o /tmp/smali.jar "https://bitbucket.org/JesusFreke/smali/downloads/smali-2.5.2.jar" || true
+          curl -fsSL -L -o /tmp/baksmali.jar "https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar" || \
+            curl -fsSL -L -o /tmp/baksmali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/baksmali-2.5.2.jar" || true
+          curl -fsSL -L -o /tmp/smali.jar "https://repo1.maven.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar" || \
+            curl -fsSL -L -o /tmp/smali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/smali-2.5.2.jar" || true
+          if [ -f /tmp/baksmali.jar ] && ! unzip -p /tmp/baksmali.jar META-INF/MANIFEST.MF 2>/dev/null | grep -qi "Main-Class"; then
+            rm -f /tmp/baksmali.jar /tmp/smali.jar
+          fi
 
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           ANDROID_JAR=$(ls -d "$SDK_ROOT"/platforms/android-*/android.jar | sort -V | tail -n 1)
@@ -148,30 +142,40 @@ jobs:
           KEY_ALIAS="asadwattokey"
 
           mkdir -p out/V1 out/V2 out/PRO b_v1 b_v2 b_pro /tmp/adm_build/cls /tmp/web_build/cls /tmp/final_apks
-          javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_v1 src_common/com/ad/mod/*.java src_v1_clean/com/ad/mod/*.java
+
+          javac -encoding UTF-8 -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_v1 src_common/com/ad/mod/*.java src_v1_clean/com/ad/mod/*.java
           "$D8" --min-api 24 --lib "$ANDROID_JAR" --output out/V1 $(find b_v1 -name "*.class")
-          javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_v2 src_common/com/ad/mod/*.java src_v2_ultra/com/ad/mod/*.java
+
+          javac -encoding UTF-8 -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_v2 src_common/com/ad/mod/*.java src_v2_ultra/com/ad/mod/*.java
           "$D8" --min-api 24 --lib "$ANDROID_JAR" --output out/V2 $(find b_v2 -name "*.class")
-          javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_pro src_common/com/ad/mod/*.java src_v3_gemini/com/ad/mod/*.java
+
+          javac -encoding UTF-8 -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_pro src_common/com/ad/mod/*.java src_v3_gemini/com/ad/mod/*.java
           "$D8" --min-api 24 --lib "$ANDROID_JAR" --output out/PRO $(find b_pro -name "*.class")
 
+          # 1) Build Unified Asad_Admin_Ruby.apk
           "$AAPT2" compile --dir admin_app_src/res -o /tmp/adm_build/res.zip
           "$AAPT2" link -o /tmp/adm_build/unaligned.apk -I "$ANDROID_JAR" --manifest admin_app_src/AndroidManifest.xml -A admin_app_src/assets /tmp/adm_build/res.zip --java /tmp/adm_build/cls
-          javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d /tmp/adm_build/cls $(find /tmp/adm_build/cls admin_app_src/src -name "*.java")
+          javac -encoding UTF-8 -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d /tmp/adm_build/cls $(find /tmp/adm_build/cls admin_app_src/src -name "*.java")
           "$D8" --min-api 21 --lib "$ANDROID_JAR" --output /tmp/adm_build $(find /tmp/adm_build/cls -name "*.class")
           (cd /tmp/adm_build && zip -0 unaligned.apk classes.dex)
           "$ZIPALIGN" -f -p 4 /tmp/adm_build/unaligned.apk /tmp/adm_build/aligned.apk
-          "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true             --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS"             --out /tmp/final_apks/Asad_Admin_Ruby.apk /tmp/adm_build/aligned.apk
+          "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
+            --out /tmp/final_apks/Asad_Admin_Ruby.apk /tmp/adm_build/aligned.apk
           cp admin_app_src/assets/admin.html /tmp/final_apks/Asad_Admin_Panel.html
 
+          # 2) Build Ruby_Web_Creator.apk (With Mail Studio Floating Dial Box)
           "$AAPT2" compile --dir web_creator_app/res -o /tmp/web_build/res.zip
           "$AAPT2" link -o /tmp/web_build/unaligned.apk -I "$ANDROID_JAR" --manifest web_creator_app/AndroidManifest.xml /tmp/web_build/res.zip --java /tmp/web_build/cls
-          javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d /tmp/web_build/cls $(find /tmp/web_build/cls web_creator_app/src -name "*.java")
+          javac -encoding UTF-8 -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d /tmp/web_build/cls $(find /tmp/web_build/cls web_creator_app/src -name "*.java")
           "$D8" --min-api 22 --lib "$ANDROID_JAR" --output /tmp/web_build $(find /tmp/web_build/cls -name "*.class")
           (cd /tmp/web_build && zip -0 unaligned.apk classes.dex)
           "$ZIPALIGN" -f -p 4 /tmp/web_build/unaligned.apk /tmp/web_build/aligned.apk
-          "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true             --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS"             --out /tmp/final_apks/Ruby_Web_Creator.apk /tmp/web_build/aligned.apk
+          "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
+            --out /tmp/final_apks/Ruby_Web_Creator.apk /tmp/web_build/aligned.apk
 
+          # 3) Package Local 127.0.0.1:50727/studio WebApp ZIP
           python3 - << 'EOF'
           import os, zipfile
           with zipfile.ZipFile("/tmp/final_apks/Ruby_Web_Creator_Local_50727_WebApp.zip", "w", zipfile.ZIP_DEFLATED) as wz:
@@ -180,31 +184,50 @@ jobs:
                   if os.path.isfile(fp): wz.write(fp, fn)
           EOF
 
+      - name: Fetch Clean Base APK Strictly from base-apk-vault, Build 4 Separate Clones & Upload All Assets
+        run: |
+          set -e
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          KS_PATH="keystore/asadwatto_v1.jks"
+
           python3 - << 'EOF'
           import os, re, shutil, zipfile, subprocess
           repo, out_base, in_dir = os.environ["REPO"], "/tmp/base_clean.apk", "/tmp/input_apk"
           os.makedirs(in_dir, exist_ok=True)
+
           def try_dir(d):
               if not os.path.isdir(d): return False
               ents = [os.path.join(d, f) for f in os.listdir(d) if os.path.isfile(os.path.join(d, f))]
+              # Prefer original base/OrigPkg or .part files; avoid picking already-cloned Clone1/Clone2 APKs if possible
               parts = sorted([p for p in ents if "part" in os.path.basename(p).lower() and not p.lower().endswith(".zip")],
                              key=lambda x: [int(c) if c.isdigit() else c.lower() for c in re.split(r'(\d+)', os.path.basename(x))])
               if len(parts) >= 2:
                   with open(out_base, "wb") as out_f:
                       for p in parts: shutil.copyfileobj(open(p, "rb"), out_f)
                   if os.path.getsize(out_base) > 30_000_000 and zipfile.is_zipfile(out_base): return True
-              apks = sorted([a for a in ents if a.lower().endswith(".apk") and os.path.getsize(a) > 40_000_000 and "admin" not in os.path.basename(a).lower()], key=os.path.getsize, reverse=True)
-              if apks and zipfile.is_zipfile(apks[0]): shutil.copy2(apks[0], out_base); return True
+              apks = [a for a in ents if a.lower().endswith(".apk") and os.path.getsize(a) > 40_000_000 and not a.lower().endswith(".idsig")]
+              apks.sort(key=lambda a: (0 if ("base" in os.path.basename(a).lower() or "orig" in os.path.basename(a).lower()) else 1, -os.path.getsize(a)))
+              if apks and zipfile.is_zipfile(apks[0]):
+                  shutil.copy2(apks[0], out_base)
+                  return True
               return False
+
           found = try_dir("apk") or try_dir(".")
           if not found:
-              tags = subprocess.check_output(["gh", "release", "list", "--repo", repo, "--limit", "25", "--json", "tagName", "-q", ".[].tagName"], text=True).splitlines()
-              for t in (["base-apk-vault"] if "base-apk-vault" in tags else []) + [x.strip() for x in tags if x.strip()]:
-                  td = os.path.join(in_dir, t); os.makedirs(td, exist_ok=True)
+              # Check ONLY base-apk-vault first, then ruby-v13-latest OrigPkg fallback
+              for t in ("base-apk-vault", "ruby-v13-latest"):
+                  td = os.path.join(in_dir, t)
+                  os.makedirs(td, exist_ok=True)
                   subprocess.run(["gh", "release", "download", t, "--repo", repo, "--dir", td, "--clobber"], check=False)
-                  if try_dir(td): found = True; break
+                  if try_dir(td):
+                      print("Loaded clean base APK from:", t)
+                      found = True
+                      break
                   shutil.rmtree(td, ignore_errors=True)
-          if not found: open("/tmp/NO_BASE_APK", "w").write("1")
+          if not found:
+              open("/tmp/NO_BASE_APK", "w").write("1")
           EOF
 
           if [ ! -f "/tmp/NO_BASE_APK" ]; then
@@ -215,8 +238,9 @@ jobs:
 
           rm -f /tmp/final_apks/*.idsig
           for apk in /tmp/final_apks/*.apk; do
-            [ -f "$apk" ] && "$APKSIGNER" verify --verbose "$apk" | head -n 6
+            [ -f "$apk" ] && "$APKSIGNER" verify --verbose "$apk" | head -n 5
           done
+
           python3 - << 'EOF'
           import glob, os, time, subprocess
           repo, tag = os.environ["REPO"], os.environ["RELEASE_TAG"]
