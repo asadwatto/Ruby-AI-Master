@@ -1,4 +1,4 @@
-name: Build Ruby AI & Ruby Manager Master Suite (SSL Unpinned + Dynamic Firebase + PC EXE)
+name: Build Ruby AI V13 Master Suite (Deep Smali SSL Unpin + Web Creator + Pay Wallet + Separate Clones)
 
 on:
   push:
@@ -40,17 +40,23 @@ jobs:
               pass
           EOF
 
-          TAG="ruby-master-latest"
+          TAG="ruby-v13-latest"
           gh release delete "$TAG" --repo "$REPO" --yes 2>/dev/null || true
           git ls-remote --exit-code --tags origin "$TAG" >/dev/null 2>&1 && git push origin ":refs/tags/$TAG" 2>/dev/null || true
 
           gh release create "$TAG" \
             --repo "$REPO" \
-            --title "Ruby AI & Ruby Manager Master Suite (Build #${RUN_NO})" \
-            --notes "### Ruby AI & Ruby Manager Master Suite (V12)
-          - **Ruby Manager Admin APK & Web Panel**: \`Ruby_Manager.apk\` (Pass: \`Asad1234@\`) & \`Ruby_Manager_Admin.html\` — Dynamic Firebase Switcher + 1-Click SSL Pinning Bypass + Country Spoofer + API Cookie Logger + Add Card Control + Mail Queue
-          - **Ruby AI Signed APKs (SSL Unpinned + Unified Single Mail Box)**: \`Ruby_AI_Pro_Signed.apk\`, \`Ruby_AI_V1_Clone_Signed.apk\`, \`Ruby_AI_V2_Clone_Signed.apk\`
-          - **Windows Desktop EXE**: \`Ruby_AI_Studio_PC.exe\` & \`Ruby_AI_Windows_PC_V12.zip\`"
+            --title "Ruby AI V13 Master — Deep SSL Unpinned + Web Creator + Pay Wallet + Separate Clones (Build #${RUN_NO})" \
+            --notes "### Ruby AI V13 Master Suite
+          - **Standalone Web Account Creator & Pay Wallet APK (Zero Native SSL Pinning!)**: \`Ruby_Web_Creator.apk\` (pkg: \`com.rubyai.webcreator\`)
+          - **Separate Cloned Ruby AI APKs (Never Replaces My-Ai / AD AI!)**:
+            - \`Ruby_AI_Pro_Separate_Signed.apk\` (\`com.rubyai.pro\`)
+            - \`Ruby_AI_Clone1_Signed.apk\` (\`com.rubyai.clv1\`)
+            - \`Ruby_AI_Clone2_Signed.apk\` (\`com.rubyai.clv2\`)
+            - \`Ruby_AI_OrigPkg_Optional_Signed.apk\` (\`com.facebook.stella\`)
+          - **Ruby Manager Admin APK & Web Panel**: \`Ruby_Manager.apk\` (\`com.rubymanager.admin\`, Pass: \`Asad1234@\`)
+          - **Deep Bytecode & Native SSL Report**: \`SSL_DIAGNOSTIC_REPORT.txt\`
+          - **Windows Desktop Web Creator & Runner**: \`Ruby_AI_Studio_PC.exe\`"
 
           echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -66,7 +72,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Auto-Extract Ruby Master Bundle ZIP If Uploaded as Single File
+      - name: Auto-Extract Ruby V13 Master Bundle ZIP
         run: |
           python3 - << 'EOF'
           import glob, os, zipfile
@@ -77,7 +83,7 @@ jobs:
           for zp in zips:
               try:
                   with zipfile.ZipFile(zp, "r") as zf:
-                      if any("AdUltraEngine.java" in n or "build_ruby_apk.py" in n for n in zf.namelist()):
+                      if any("deep_ssl_unpinner.py" in n or "build_ruby_apk.py" in n for n in zf.namelist()):
                           print("Auto-extracting Ruby Master Bundle:", zp)
                           zf.extractall(".")
                           break
@@ -90,10 +96,16 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Pillow
-        run: pip install pillow
+      - name: Install Pillow & Download baksmali / smali for Deep DEX Bytecode SSL Unpinning
+        run: |
+          pip install pillow
+          curl -fsSL -o /tmp/baksmali.jar "https://bitbucket.org/JesusFreke/smali/downloads/baksmali-2.5.2.jar" || \
+            curl -fsSL -o /tmp/baksmali.jar "https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar" || true
+          curl -fsSL -o /tmp/smali.jar "https://bitbucket.org/JesusFreke/smali/downloads/smali-2.5.2.jar" || \
+            curl -fsSL -o /tmp/smali.jar "https://repo1.maven.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar" || true
+          ls -lh /tmp/baksmali.jar /tmp/smali.jar || true
 
-      - name: Compile Ruby V12 DEX Engines & Build Signed Ruby_Manager.apk
+      - name: Compile Ruby V13 DEX, Ruby_Manager.apk & Ruby_Web_Creator.apk
         run: |
           set -e
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -104,7 +116,7 @@ jobs:
           ZIPALIGN="$BUILD_TOOLS/zipalign"
           APKSIGNER="$BUILD_TOOLS/apksigner"
 
-          mkdir -p out/V1 out/V2 out/PRO b_v1 b_v2 b_pro /tmp/adm_build/cls /tmp/final_apks
+          mkdir -p out/V1 out/V2 out/PRO b_v1 b_v2 b_pro /tmp/adm_build/cls /tmp/web_build/cls /tmp/final_apks
 
           if [ -f "keystore/asadwatto_v1.jks" ]; then
             KS_PATH="keystore/asadwatto_v1.jks"
@@ -119,6 +131,7 @@ jobs:
               -dname "CN=RubyManager, OU=AsadWatto, O=RubyAI, L=PK, S=PK, C=PK"
           fi
 
+          # 1) Compile V1, V2, PRO Mod DEXes
           javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_v1 src_common/com/ad/mod/*.java src_v1_clean/com/ad/mod/*.java
           "$D8" --min-api 24 --lib "$ANDROID_JAR" --output out/V1 $(find b_v1 -name "*.class")
 
@@ -128,15 +141,12 @@ jobs:
           javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_pro src_common/com/ad/mod/*.java src_v3_gemini/com/ad/mod/*.java
           "$D8" --min-api 24 --lib "$ANDROID_JAR" --output out/PRO $(find b_pro -name "*.class")
 
+          # 2) Build Ruby_Manager.apk
           [ -f "Admin_Panel/Ruby_Manager_Admin.html" ] && cp Admin_Panel/Ruby_Manager_Admin.html admin_app_src/assets/admin.html
-
           "$AAPT2" compile --dir admin_app_src/res -o /tmp/adm_build/res.zip
           "$AAPT2" link -o /tmp/adm_build/unaligned.apk \
-            -I "$ANDROID_JAR" \
-            --manifest admin_app_src/AndroidManifest.xml \
-            -A admin_app_src/assets \
-            /tmp/adm_build/res.zip --java /tmp/adm_build/cls
-
+            -I "$ANDROID_JAR" --manifest admin_app_src/AndroidManifest.xml \
+            -A admin_app_src/assets /tmp/adm_build/res.zip --java /tmp/adm_build/cls
           javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d /tmp/adm_build/cls \
             $(find /tmp/adm_build/cls admin_app_src/src -name "*.java")
           "$D8" --min-api 21 --lib "$ANDROID_JAR" --output /tmp/adm_build $(find /tmp/adm_build/cls -name "*.class")
@@ -144,10 +154,22 @@ jobs:
           "$ZIPALIGN" -f -p 4 /tmp/adm_build/unaligned.apk /tmp/adm_build/aligned.apk
           "$APKSIGNER" sign --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
             --out /tmp/final_apks/Ruby_Manager.apk /tmp/adm_build/aligned.apk
-
           cp admin_app_src/assets/admin.html /tmp/final_apks/Ruby_Manager_Admin.html
 
-      - name: Assemble 3-Part Base APK (Auto-Vault Backup), Unpin SSL & Upload All APKs
+          # 3) Build Standalone Ruby_Web_Creator.apk (Pure Web Creator + Pay Wallet, ZERO SSL Pinning, No Base APK needed!)
+          "$AAPT2" compile --dir web_creator_app/res -o /tmp/web_build/res.zip
+          "$AAPT2" link -o /tmp/web_build/unaligned.apk \
+            -I "$ANDROID_JAR" --manifest web_creator_app/AndroidManifest.xml \
+            /tmp/web_build/res.zip --java /tmp/web_build/cls
+          javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d /tmp/web_build/cls \
+            $(find /tmp/web_build/cls web_creator_app/src -name "*.java")
+          "$D8" --min-api 22 --lib "$ANDROID_JAR" --output /tmp/web_build $(find /tmp/web_build/cls -name "*.class")
+          (cd /tmp/web_build && zip -0 unaligned.apk classes.dex)
+          "$ZIPALIGN" -f -p 4 /tmp/web_build/unaligned.apk /tmp/web_build/aligned.apk
+          "$APKSIGNER" sign --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
+            --out /tmp/final_apks/Ruby_Web_Creator.apk /tmp/web_build/aligned.apk
+
+      - name: Deep-Unpin Base APK (Smali DEX + Native .so) & Build Non-Conflicting Ruby Clones
         run: |
           set -e
           python3 - << 'EOF'
@@ -166,7 +188,6 @@ jobs:
                   key=lambda x: [int(c) if c.isdigit() else c.lower() for c in re.split(r'(\d+)', os.path.basename(x))]
               )
               if len(parts) >= 2:
-                  print("Joining split parts:", [os.path.basename(x) for x in parts])
                   with open(out_base, "wb") as out_f:
                       for p in parts:
                           with open(p, "rb") as pf: shutil.copyfileobj(pf, out_f)
@@ -179,27 +200,12 @@ jobs:
               if apks and zipfile.is_zipfile(apks[0]):
                   shutil.copy2(apks[0], out_base)
                   return True
-              for zp in sorted([z for z in entries if z.lower().endswith(".zip")]):
-                  try:
-                      with zipfile.ZipFile(zp, "r") as zf:
-                          zparts = sorted([n for n in zf.namelist() if "part" in os.path.basename(n).lower()])
-                          if len(zparts) >= 2:
-                              with open(out_base, "wb") as out_f:
-                                  for zn in zparts: out_f.write(zf.read(zn))
-                              if os.path.getsize(out_base) > 30_000_000 and zipfile.is_zipfile(out_base):
-                                  return True
-                          for zn in zf.namelist():
-                              if zn.lower().endswith(".apk") and zf.getinfo(zn).file_size > 40_000_000:
-                                  with open(out_base, "wb") as out_f: out_f.write(zf.read(zn))
-                                  if zipfile.is_zipfile(out_base): return True
-                  except Exception:
-                      pass
               return False
 
           found = try_find_base("apk") or try_find_base(".")
           if not found:
               tags = subprocess.check_output(["gh", "release", "list", "--repo", repo, "--limit", "30", "--json", "tagName", "-q", ".[].tagName"], text=True).splitlines()
-              ordered_tags = (["base-apk-vault"] if "base-apk-vault" in tags else []) + [t for t in tags if t.strip() and t.strip() not in ("base-apk-vault", "ruby-master-latest")]
+              ordered_tags = (["base-apk-vault"] if "base-apk-vault" in tags else []) + [t for t in tags if t.strip() and t.strip() not in ("base-apk-vault", "ruby-v13-latest")]
               for tg in ordered_tags:
                   tdir = os.path.join(in_dir, tg)
                   os.makedirs(tdir, exist_ok=True)
@@ -210,48 +216,36 @@ jobs:
                   shutil.rmtree(tdir, ignore_errors=True)
 
           if not found or not os.path.exists(out_base):
-              raise SystemExit("ERROR: Base APK (.part1 / .part2 / .part3) repo mein ek dafa upload karein! Upload hote hi base-apk-vault release mein hamesha ke liye save ho jayegi.")
-
-          vcheck = subprocess.run(["gh", "release", "view", "base-apk-vault", "--repo", repo], capture_output=True)
-          if vcheck.returncode != 0:
-              print("Saving clean base APK permanently into base-apk-vault release...")
-              subprocess.run(["gh", "release", "create", "base-apk-vault", out_base, "--repo", repo, "--title", "Permanent Base APK Vault (Do Not Delete)", "--notes", "Auto-saved clean base APK for Ruby AI builds."], check=False)
-          print("READY /tmp/base_clean.apk ->", os.path.getsize(out_base))
+              print("NOTE: Base APK not uploaded yet; uploading Ruby_Web_Creator.apk & Ruby_Manager.apk only!")
+              open("/tmp/NO_BASE_APK", "w").write("1")
+          else:
+              vcheck = subprocess.run(["gh", "release", "view", "base-apk-vault", "--repo", repo], capture_output=True)
+              if vcheck.returncode != 0:
+                  subprocess.run(["gh", "release", "create", "base-apk-vault", out_base, "--prerelease", "--repo", repo, "--title", "Permanent Base APK Vault (Do Not Delete)", "--notes", "Auto-saved clean base APK."], check=False)
           EOF
 
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
-          if [ -f "keystore/asadwatto_v1.jks" ]; then
-            KS_PATH="keystore/asadwatto_v1.jks"
-          else
-            KS_PATH="/tmp/ruby.keystore"
+          if [ ! -f "/tmp/NO_BASE_APK" ]; then
+            SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+            BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+            [ -f "keystore/asadwatto_v1.jks" ] && KS_PATH="keystore/asadwatto_v1.jks" || KS_PATH="/tmp/ruby.keystore"
+            export RUBY_KS_PASS="asad1122"
+            export RUBY_KEY_ALIAS="asadwattokey"
+            export RUBY_PRO_DEX="out/PRO/classes.dex"
+            export BAKSMALI_JAR="/tmp/baksmali.jar"
+            export SMALI_JAR="/tmp/smali.jar"
+
+            python3 scripts/build_ruby_apk.py \
+              "/tmp/base_clean.apk" \
+              "out/V1/classes.dex" \
+              "out/V2/classes.dex" \
+              "/tmp/final_apks" \
+              "$BUILD_TOOLS" \
+              "$KS_PATH"
           fi
-          export RUBY_KS_PASS="asad1122"
-          export RUBY_KEY_ALIAS="asadwattokey"
-          export RUBY_PRO_DEX="out/PRO/classes.dex"
 
-          python3 scripts/build_ruby_apk.py \
-            "/tmp/base_clean.apk" \
-            "out/V1/classes.dex" \
-            "out/V2/classes.dex" \
-            "/tmp/final_apks" \
-            "$BUILD_TOOLS" \
-            "$KS_PATH"
-
-          # Also produce 3 split parts of Ruby_AI_Pro_Signed.apk for easy mobile/GitHub re-upload
-          python3 - << 'EOF'
-          import os
-          direct_apk = "/tmp/final_apks/Ruby_AI_Pro_Signed.apk"
-          if os.path.exists(direct_apk):
-              raw = open(direct_apk, "rb").read()
-              chunk = (len(raw) + 2) // 3
-              for idx in range(3):
-                  part_p = f"/tmp/final_apks/part{idx+1}_Ruby_AI_Pro_Signed.bin"
-                  with open(part_p, "wb") as pf:
-                      pf.write(raw[idx * chunk : (idx + 1) * chunk])
-          EOF
-
-          gh release upload "$RELEASE_TAG" /tmp/final_apks/*.apk /tmp/final_apks/*.bin /tmp/final_apks/Ruby_Manager_Admin.html --clobber --repo "$REPO"
+          gh release edit "base-apk-vault" --prerelease --repo "$REPO" 2>/dev/null || true
+          gh release upload "$RELEASE_TAG" /tmp/final_apks/* --clobber --repo "$REPO"
+          gh release edit "$RELEASE_TAG" --latest --repo "$REPO" 2>/dev/null || true
 
   build-ruby-windows-pc:
     needs: [prepare-ruby-release]
@@ -293,7 +287,7 @@ jobs:
           ]
           subprocess.run(cmd, cwd=pc_dir, check=True)
           exe_out = os.path.join(pc_dir, "dist", "Ruby_AI_Studio_PC.exe")
-          win_zip = os.path.abspath("Ruby_AI_Windows_PC_V12.zip")
+          win_zip = os.path.abspath("Ruby_AI_Windows_PC_V13.zip")
           with zipfile.ZipFile(win_zip, "w", zipfile.ZIP_DEFLATED) as wz:
               wz.write(exe_out, "Ruby_AI_Studio_PC.exe")
               wz.write("Admin_Panel/Ruby_Manager_Admin.html", "Ruby_Manager_Admin.html")
