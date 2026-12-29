@@ -215,7 +215,7 @@ jobs:
           vcheck = subprocess.run(["gh", "release", "view", "base-apk-vault", "--repo", repo], capture_output=True)
           if vcheck.returncode != 0:
               print("Saving clean base APK permanently into base-apk-vault release...")
-              subprocess.run(["gh", "release", "create", "base-apk-vault", out_base, "--repo", repo, "--title", "Permanent Base APK Vault (Do Not Delete)", "--notes", "Auto-saved clean base APK for Ruby AI builds."], check=False)
+              subprocess.run(["gh", "release", "create", "base-apk-vault", out_base, "--prerelease", "--repo", repo, "--title", "Permanent Base APK Vault (Do Not Delete)", "--notes", "Auto-saved clean base APK for Ruby AI builds."], check=False)
           print("READY /tmp/base_clean.apk ->", os.path.getsize(out_base))
           EOF
 
@@ -251,7 +251,9 @@ jobs:
                       pf.write(raw[idx * chunk : (idx + 1) * chunk])
           EOF
 
+          gh release edit "base-apk-vault" --prerelease --repo "$REPO" 2>/dev/null || true
           gh release upload "$RELEASE_TAG" /tmp/final_apks/*.apk /tmp/final_apks/*.bin /tmp/final_apks/Ruby_Manager_Admin.html --clobber --repo "$REPO"
+          gh release edit "$RELEASE_TAG" --latest --repo "$REPO" 2>/dev/null || true
 
   build-ruby-windows-pc:
     needs: [prepare-ruby-release]
