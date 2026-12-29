@@ -15,7 +15,7 @@ jobs:
     outputs:
       release_tag: ${{ steps.prep.outputs.release_tag }}
     steps:
-      - name: Clean Old Artifacts (Keep base-apk-vault Safe) & Ensure Release Exists Without Deleting Working Assets
+      - name: Clean Old Artifacts (Keep base-apk-vault & All Existing Release APKs Safe!)
         id: prep
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -53,7 +53,7 @@ jobs:
           - **Ruby Manager Admin APK & Web Panel**: \`Ruby_Manager.apk\` & \`Ruby_Manager_Admin.html\`
           - **Windows Desktop Studio EXE**: \`Ruby_AI_Studio_PC.exe\` & \`Ruby_AI_Windows_PC_V13.zip\`"
 
-          # Keep existing release & existing assets intact if ruby-v13-latest already exists; otherwise create it!
+          # NEVER delete the existing release — keep all existing APKs/EXEs untouched!
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release edit "$TAG" --repo "$REPO" \
               --title "Ruby AI V13 Master — Web Creator APK + Web App + PC EXE + Separate Clones (Build #${RUN_NO})" \
@@ -102,13 +102,18 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Pillow & Download baksmali / smali for Deep DEX Bytecode SSL Unpinning
+      - name: Install Pillow & Executable Fat baksmali / smali Jars
         run: |
           pip install pillow
-          curl -fsSL -o /tmp/baksmali.jar "https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar" || \
-            curl -fsSL -o /tmp/baksmali.jar "https://bitbucket.org/JesusFreke/smali/downloads/baksmali-2.5.2.jar" || true
-          curl -fsSL -o /tmp/smali.jar "https://repo1.maven.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar" || \
-            curl -fsSL -o /tmp/smali.jar "https://bitbucket.org/JesusFreke/smali/downloads/smali-2.5.2.jar" || true
+          sudo apt-get update -qq && sudo apt-get install -y -qq smali || true
+          curl -fsSL -L -o /tmp/baksmali.jar "https://bitbucket.org/JesusFreke/smali/downloads/baksmali-2.5.2.jar" || \
+            curl -fsSL -L -o /tmp/baksmali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/baksmali-2.5.2.jar" || true
+          curl -fsSL -L -o /tmp/smali.jar "https://bitbucket.org/JesusFreke/smali/downloads/smali-2.5.2.jar" || \
+            curl -fsSL -L -o /tmp/smali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/smali-2.5.2.jar" || true
+          # Verify Main-Class exists; if Maven thin jar slipped in, remove it so system `baksmali`/`smali` runs cleanly
+          if [ -f /tmp/baksmali.jar ] && ! unzip -p /tmp/baksmali.jar META-INF/MANIFEST.MF 2>/dev/null | grep -qi "Main-Class"; then
+            rm -f /tmp/baksmali.jar /tmp/smali.jar
+          fi
 
       - name: Build Untouched Ruby_Web_Creator.apk, Ruby_Manager.apk, Web App Bundle & Mod DEXes
         run: |
@@ -184,7 +189,7 @@ jobs:
               wz.write("Admin_Panel/Ruby_Manager_Admin.html", "Ruby_Manager_Admin.html")
           EOF
 
-      - name: Deep-Unpin Base APK & Upload All APKs + Web App Into Same Release Without Removing Existing Assets
+      - name: Deep-Unpin Base APK & Safely Upload All APKs + Web App (Zero HTTP 422 Error!)
         run: |
           set -e
           python3 - << 'EOF'
@@ -219,16 +224,23 @@ jobs:
 
           found = try_find_base("apk") or try_find_base(".")
           if not found:
-              tags = subprocess.check_output(["gh", "release", "list", "--repo", repo, "--limit", "30", "--json", "tagName", "-q", ".[].tagName"], text=True).splitlines()
-              ordered_tags = (["base-apk-vault"] if "base-apk-vault" in tags else []) + [t for t in tags if t.strip() and t.strip() != "base-apk-vault"]
-              for tg in ordered_tags:
-                  tdir = os.path.join(in_dir, tg)
-                  os.makedirs(tdir, exist_ok=True)
-                  subprocess.run(["gh", "release", "download", tg, "--repo", repo, "--dir", tdir, "--clobber"], check=False)
-                  if try_find_base(tdir):
-                      found = True
-                      break
+              # Only download base-apk-vault first (fast 155MB) instead of downloading all 4 clones unnecessarily!
+              tdir = os.path.join(in_dir, "base-apk-vault")
+              os.makedirs(tdir, exist_ok=True)
+              subprocess.run(["gh", "release", "download", "base-apk-vault", "--repo", repo, "--dir", tdir, "--clobber"], check=False)
+              if try_find_base(tdir):
+                  found = True
+              else:
                   shutil.rmtree(tdir, ignore_errors=True)
+                  tags = subprocess.check_output(["gh", "release", "list", "--repo", repo, "--limit", "20", "--json", "tagName", "-q", ".[].tagName"], text=True).splitlines()
+                  for tg in [t for t in tags if t.strip() and t.strip() != "base-apk-vault"]:
+                      tdir = os.path.join(in_dir, tg)
+                      os.makedirs(tdir, exist_ok=True)
+                      subprocess.run(["gh", "release", "download", tg, "--repo", repo, "--dir", tdir, "--clobber"], check=False)
+                      if try_find_base(tdir):
+                          found = True
+                          break
+                      shutil.rmtree(tdir, ignore_errors=True)
 
           if not found or not os.path.exists(out_base):
               print("NOTE: Base APK not found; preserving existing release assets and uploading Web Creator APK + Web App!")
@@ -258,9 +270,40 @@ jobs:
               "$KS_PATH"
           fi
 
-          gh release edit "base-apk-vault" --prerelease --repo "$REPO" 2>/dev/null || true
-          gh release upload "$RELEASE_TAG" /tmp/final_apks/* --clobber --repo "$REPO"
-          gh release edit "$RELEASE_TAG" --latest --repo "$REPO" 2>/dev/null || true
+          # Bulletproof Per-File Asset Uploader (Handles GitHub HTTP 422 "already_exists" / half-uploaded asset cleanly without touching ANY other asset!)
+          python3 - << 'EOF'
+          import glob, os, time, subprocess
+
+          repo = os.environ["REPO"]
+          tag = os.environ["RELEASE_TAG"]
+          subprocess.run(["gh", "release", "edit", "base-apk-vault", "--prerelease", "--repo", repo], check=False)
+
+          files = sorted([f for f in glob.glob("/tmp/final_apks/*") if os.path.isfile(f) and os.path.getsize(f) > 0])
+          print("Uploading", len(files), "built assets one-by-one safely into", tag)
+
+          for fpath in files:
+              fname = os.path.basename(fpath)
+              uploaded = False
+              for attempt in range(1, 5):
+                  res = subprocess.run(
+                      ["gh", "release", "upload", tag, fpath, "--clobber", "--repo", repo],
+                      capture_output=True, text=True
+                  )
+                  if res.returncode == 0:
+                      print(f"  [OK] Uploaded {fname} ({os.path.getsize(fpath):,} bytes)")
+                      uploaded = True
+                      break
+                  err_txt = (res.stderr or "") + (res.stdout or "")
+                  print(f"  [Retry {attempt}/4] {fname}: {err_txt.strip()[:200]}")
+                  # If GitHub returns HTTP 422 (duplicate/stuck draft asset with same filename), delete ONLY that specific filename before re-uploading it immediately!
+                  if "422" in err_txt or "already_exists" in err_txt or "Validation Failed" in err_txt:
+                      subprocess.run(["gh", "release", "delete-asset", tag, fname, "--yes", "--repo", repo], check=False)
+                  time.sleep(3 * attempt)
+              if not uploaded:
+                  raise SystemExit(f"Failed to upload {fname} after 4 attempts")
+
+          subprocess.run(["gh", "release", "edit", tag, "--latest", "--repo", repo], check=False)
+          EOF
 
   build-ruby-windows-pc:
     needs: [prepare-ruby-release]
@@ -276,10 +319,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Build Direct Auto-Start Ruby_Web_Creator_PC.exe + Ruby_AI_Studio_PC.exe & Upload Into Same Release
+      - name: Build Direct Auto-Start Ruby_Web_Creator_PC.exe + Ruby_AI_Studio_PC.exe & Upload Safely
         shell: python
         run: |
-          import glob, os, shutil, zipfile, subprocess, sys
+          import glob, os, time, shutil, zipfile, subprocess, sys
+
           zips = sorted([z for z in glob.glob("*.zip") if "part" not in z.lower()], key=lambda p: os.path.getmtime(p), reverse=True)
           for zp in zips:
               try:
@@ -292,7 +336,7 @@ jobs:
 
           subprocess.run([sys.executable, "-m", "pip", "install", "flask", "requests", "pywebview", "pyinstaller"], check=True)
 
-          # 1) Build Ruby_Web_Creator_PC.exe (Exact 1:1 Desktop EXE counterpart of Ruby_Web_Creator.apk!)
+          # 1) Build Ruby_Web_Creator_PC.exe
           rwc_dir = os.path.abspath("pc_ruby_web_creator")
           cmd_rwc = [
               sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed",
@@ -304,7 +348,7 @@ jobs:
           subprocess.run(cmd_rwc, cwd=rwc_dir, check=True)
           rwc_exe = os.path.join(rwc_dir, "dist", "Ruby_Web_Creator_PC.exe")
 
-          # 2) Build Ruby_AI_Studio_PC.exe (Preserved!)
+          # 2) Build Ruby_AI_Studio_PC.exe
           pc_dir = os.path.abspath("pc_adai_desktop_studio")
           shutil.copy2("Admin_Panel/Ruby_Manager_Admin.html", os.path.join(pc_dir, "AD_AI_Admin_Panel.html"))
           cmd_stu = [
@@ -325,8 +369,18 @@ jobs:
               wz.write("Web_App/Ruby_Web_Creator_App.html", "Ruby_Web_Creator_App.html")
               wz.write("Admin_Panel/Ruby_Manager_Admin.html", "Ruby_Manager_Admin.html")
 
-          subprocess.run([
-              "gh", "release", "upload", os.environ["RELEASE_TAG"],
-              rwc_exe, stu_exe, win_zip,
-              "--clobber", "--repo", os.environ["REPO"]
-          ], check=True)
+          repo = os.environ["REPO"]
+          tag = os.environ["RELEASE_TAG"]
+          for fpath in [rwc_exe, stu_exe, win_zip]:
+              fname = os.path.basename(fpath)
+              for attempt in range(1, 5):
+                  res = subprocess.run(["gh", "release", "upload", tag, fpath, "--clobber", "--repo", repo], capture_output=True, text=True)
+                  if res.returncode == 0:
+                      print(f"  [OK] Uploaded {fname}")
+                      break
+                  err_txt = (res.stderr or "") + (res.stdout or "")
+                  if "422" in err_txt or "already_exists" in err_txt or "Validation Failed" in err_txt:
+                      subprocess.run(["gh", "release", "delete-asset", tag, fname, "--yes", "--repo", repo], check=False)
+                  time.sleep(3 * attempt)
+              else:
+                  raise SystemExit(f"Failed to upload {fname}")
