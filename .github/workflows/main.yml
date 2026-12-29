@@ -1,4 +1,4 @@
-name: Build Ruby AI V13 Master Suite (Deep Smali SSL Unpin + Web Creator + Pay Wallet + Separate Clones)
+name: Build Ruby AI V13 Master Suite (Preserved Ruby_Web_Creator.apk + Web App + PC .EXE + Separate Clones)
 
 on:
   push:
@@ -15,7 +15,7 @@ jobs:
     outputs:
       release_tag: ${{ steps.prep.outputs.release_tag }}
     steps:
-      - name: Clean Old Artifacts (Keep base-apk-vault Safe) & Create Release
+      - name: Clean Old Artifacts (Keep base-apk-vault Safe) & Ensure Release Exists Without Deleting Working Assets
         id: prep
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -41,26 +41,32 @@ jobs:
           EOF
 
           TAG="ruby-v13-latest"
-          gh release delete "$TAG" --repo "$REPO" --yes 2>/dev/null || true
-          git ls-remote --exit-code --tags origin "$TAG" >/dev/null 2>&1 && git push origin ":refs/tags/$TAG" 2>/dev/null || true
-
-          gh release create "$TAG" \
-            --repo "$REPO" \
-            --title "Ruby AI V13 Master — Deep SSL Unpinned + Web Creator + Pay Wallet + Separate Clones (Build #${RUN_NO})" \
-            --notes "### Ruby AI V13 Master Suite
-          - **Standalone Web Account Creator & Pay Wallet APK (Zero Native SSL Pinning!)**: \`Ruby_Web_Creator.apk\` (pkg: \`com.rubyai.webcreator\`)
+          NOTES="### Ruby AI V13 Master Suite (All APKs Preserved + Web App + Direct Auto-Start PC .EXE)
+          - **Preserved Working Android Web Creator APK**: \`Ruby_Web_Creator.apk\` (\`com.rubyai.webcreator\` — 100% Untouched!)
+          - **Converted Standalone Web App (Same Procedure as APK)**: \`Ruby_Web_Creator_App.html\` & \`Ruby_Web_Creator_WebApp_V13.zip\`
+          - **Direct Auto-Start Windows Desktop Web Creator EXE**: \`Ruby_Web_Creator_PC.exe\` (Opens & starts directly like \`Ruby_Web_Creator.apk\`)
           - **Separate Cloned Ruby AI APKs (Never Replaces My-Ai / AD AI!)**:
             - \`Ruby_AI_Pro_Separate_Signed.apk\` (\`com.rubyai.pro\`)
             - \`Ruby_AI_Clone1_Signed.apk\` (\`com.rubyai.clv1\`)
             - \`Ruby_AI_Clone2_Signed.apk\` (\`com.rubyai.clv2\`)
             - \`Ruby_AI_OrigPkg_Optional_Signed.apk\` (\`com.facebook.stella\`)
-          - **Ruby Manager Admin APK & Web Panel**: \`Ruby_Manager.apk\` (\`com.rubymanager.admin\`, Pass: \`Asad1234@\`)
-          - **Deep Bytecode & Native SSL Report**: \`SSL_DIAGNOSTIC_REPORT.txt\`
-          - **Windows Desktop Web Creator & Runner**: \`Ruby_AI_Studio_PC.exe\`"
+          - **Ruby Manager Admin APK & Web Panel**: \`Ruby_Manager.apk\` & \`Ruby_Manager_Admin.html\`
+          - **Windows Desktop Studio EXE**: \`Ruby_AI_Studio_PC.exe\` & \`Ruby_AI_Windows_PC_V13.zip\`"
+
+          # Keep existing release & existing assets intact if ruby-v13-latest already exists; otherwise create it!
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$REPO" \
+              --title "Ruby AI V13 Master — Web Creator APK + Web App + PC EXE + Separate Clones (Build #${RUN_NO})" \
+              --notes "$NOTES"
+          else
+            gh release create "$TAG" --repo "$REPO" \
+              --title "Ruby AI V13 Master — Web Creator APK + Web App + PC EXE + Separate Clones (Build #${RUN_NO})" \
+              --notes "$NOTES"
+          fi
 
           echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
 
-  build-ruby-android:
+  build-ruby-android-and-webapp:
     needs: [prepare-ruby-release]
     runs-on: ubuntu-latest
     env:
@@ -83,7 +89,7 @@ jobs:
           for zp in zips:
               try:
                   with zipfile.ZipFile(zp, "r") as zf:
-                      if any("deep_ssl_unpinner.py" in n or "build_ruby_apk.py" in n for n in zf.namelist()):
+                      if any("Ruby_Web_Creator_App.html" in n or "deep_ssl_unpinner.py" in n or "build_ruby_apk.py" in n for n in zf.namelist()):
                           print("Auto-extracting Ruby Master Bundle:", zp)
                           zf.extractall(".")
                           break
@@ -99,13 +105,12 @@ jobs:
       - name: Install Pillow & Download baksmali / smali for Deep DEX Bytecode SSL Unpinning
         run: |
           pip install pillow
-          curl -fsSL -o /tmp/baksmali.jar "https://bitbucket.org/JesusFreke/smali/downloads/baksmali-2.5.2.jar" || \
-            curl -fsSL -o /tmp/baksmali.jar "https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar" || true
-          curl -fsSL -o /tmp/smali.jar "https://bitbucket.org/JesusFreke/smali/downloads/smali-2.5.2.jar" || \
-            curl -fsSL -o /tmp/smali.jar "https://repo1.maven.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar" || true
-          ls -lh /tmp/baksmali.jar /tmp/smali.jar || true
+          curl -fsSL -o /tmp/baksmali.jar "https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar" || \
+            curl -fsSL -o /tmp/baksmali.jar "https://bitbucket.org/JesusFreke/smali/downloads/baksmali-2.5.2.jar" || true
+          curl -fsSL -o /tmp/smali.jar "https://repo1.maven.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar" || \
+            curl -fsSL -o /tmp/smali.jar "https://bitbucket.org/JesusFreke/smali/downloads/smali-2.5.2.jar" || true
 
-      - name: Compile Ruby V13 DEX, Ruby_Manager.apk & Ruby_Web_Creator.apk
+      - name: Build Untouched Ruby_Web_Creator.apk, Ruby_Manager.apk, Web App Bundle & Mod DEXes
         run: |
           set -e
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -156,7 +161,7 @@ jobs:
             --out /tmp/final_apks/Ruby_Manager.apk /tmp/adm_build/aligned.apk
           cp admin_app_src/assets/admin.html /tmp/final_apks/Ruby_Manager_Admin.html
 
-          # 3) Build Standalone Ruby_Web_Creator.apk (Pure Web Creator + Pay Wallet, ZERO SSL Pinning, No Base APK needed!)
+          # 3) Build Untouched Working Ruby_Web_Creator.apk (v13.0 — Preserved 100% Identical!)
           "$AAPT2" compile --dir web_creator_app/res -o /tmp/web_build/res.zip
           "$AAPT2" link -o /tmp/web_build/unaligned.apk \
             -I "$ANDROID_JAR" --manifest web_creator_app/AndroidManifest.xml \
@@ -169,7 +174,17 @@ jobs:
           "$APKSIGNER" sign --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
             --out /tmp/final_apks/Ruby_Web_Creator.apk /tmp/web_build/aligned.apk
 
-      - name: Deep-Unpin Base APK (Smali DEX + Native .so) & Build Non-Conflicting Ruby Clones
+          # 4) Stage Standalone Web App HTML + Web App ZIP into /tmp/final_apks for the SAME Release!
+          cp Web_App/Ruby_Web_Creator_App.html /tmp/final_apks/Ruby_Web_Creator_App.html
+          python3 - << 'EOF'
+          import zipfile
+          with zipfile.ZipFile("/tmp/final_apks/Ruby_Web_Creator_WebApp_V13.zip", "w", zipfile.ZIP_DEFLATED) as wz:
+              wz.write("Web_App/Ruby_Web_Creator_App.html", "Ruby_Web_Creator_App.html")
+              wz.write("pc_ruby_web_creator/ruby_web_creator_pc.py", "ruby_web_creator_pc.py")
+              wz.write("Admin_Panel/Ruby_Manager_Admin.html", "Ruby_Manager_Admin.html")
+          EOF
+
+      - name: Deep-Unpin Base APK & Upload All APKs + Web App Into Same Release Without Removing Existing Assets
         run: |
           set -e
           python3 - << 'EOF'
@@ -205,7 +220,7 @@ jobs:
           found = try_find_base("apk") or try_find_base(".")
           if not found:
               tags = subprocess.check_output(["gh", "release", "list", "--repo", repo, "--limit", "30", "--json", "tagName", "-q", ".[].tagName"], text=True).splitlines()
-              ordered_tags = (["base-apk-vault"] if "base-apk-vault" in tags else []) + [t for t in tags if t.strip() and t.strip() not in ("base-apk-vault", "ruby-v13-latest")]
+              ordered_tags = (["base-apk-vault"] if "base-apk-vault" in tags else []) + [t for t in tags if t.strip() and t.strip() != "base-apk-vault"]
               for tg in ordered_tags:
                   tdir = os.path.join(in_dir, tg)
                   os.makedirs(tdir, exist_ok=True)
@@ -216,7 +231,7 @@ jobs:
                   shutil.rmtree(tdir, ignore_errors=True)
 
           if not found or not os.path.exists(out_base):
-              print("NOTE: Base APK not uploaded yet; uploading Ruby_Web_Creator.apk & Ruby_Manager.apk only!")
+              print("NOTE: Base APK not found; preserving existing release assets and uploading Web Creator APK + Web App!")
               open("/tmp/NO_BASE_APK", "w").write("1")
           else:
               vcheck = subprocess.run(["gh", "release", "view", "base-apk-vault", "--repo", repo], capture_output=True)
@@ -261,7 +276,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Build Windows Ruby_AI_Studio_PC.exe & Upload to Release
+      - name: Build Direct Auto-Start Ruby_Web_Creator_PC.exe + Ruby_AI_Studio_PC.exe & Upload Into Same Release
         shell: python
         run: |
           import glob, os, shutil, zipfile, subprocess, sys
@@ -269,15 +284,30 @@ jobs:
           for zp in zips:
               try:
                   with zipfile.ZipFile(zp, "r") as zf:
-                      if any("pc_adai_studio.py" in n for n in zf.namelist()):
+                      if any("ruby_web_creator_pc.py" in n or "pc_adai_studio.py" in n for n in zf.namelist()):
                           zf.extractall(".")
                           break
               except Exception:
                   pass
+
           subprocess.run([sys.executable, "-m", "pip", "install", "flask", "requests", "pywebview", "pyinstaller"], check=True)
+
+          # 1) Build Ruby_Web_Creator_PC.exe (Exact 1:1 Desktop EXE counterpart of Ruby_Web_Creator.apk!)
+          rwc_dir = os.path.abspath("pc_ruby_web_creator")
+          cmd_rwc = [
+              sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed",
+              "--name", "Ruby_Web_Creator_PC",
+              "--add-data", "Ruby_Web_Creator_App.html;.",
+              "--icon", "app_icon.ico",
+              "ruby_web_creator_pc.py"
+          ]
+          subprocess.run(cmd_rwc, cwd=rwc_dir, check=True)
+          rwc_exe = os.path.join(rwc_dir, "dist", "Ruby_Web_Creator_PC.exe")
+
+          # 2) Build Ruby_AI_Studio_PC.exe (Preserved!)
           pc_dir = os.path.abspath("pc_adai_desktop_studio")
           shutil.copy2("Admin_Panel/Ruby_Manager_Admin.html", os.path.join(pc_dir, "AD_AI_Admin_Panel.html"))
-          cmd = [
+          cmd_stu = [
               sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed",
               "--name", "Ruby_AI_Studio_PC",
               "--add-data", "pc_studio_ui.html;.",
@@ -285,10 +315,18 @@ jobs:
               "--icon", "app_icon.ico",
               "pc_adai_studio.py"
           ]
-          subprocess.run(cmd, cwd=pc_dir, check=True)
-          exe_out = os.path.join(pc_dir, "dist", "Ruby_AI_Studio_PC.exe")
+          subprocess.run(cmd_stu, cwd=pc_dir, check=True)
+          stu_exe = os.path.join(pc_dir, "dist", "Ruby_AI_Studio_PC.exe")
+
           win_zip = os.path.abspath("Ruby_AI_Windows_PC_V13.zip")
           with zipfile.ZipFile(win_zip, "w", zipfile.ZIP_DEFLATED) as wz:
-              wz.write(exe_out, "Ruby_AI_Studio_PC.exe")
+              wz.write(rwc_exe, "Ruby_Web_Creator_PC.exe")
+              wz.write(stu_exe, "Ruby_AI_Studio_PC.exe")
+              wz.write("Web_App/Ruby_Web_Creator_App.html", "Ruby_Web_Creator_App.html")
               wz.write("Admin_Panel/Ruby_Manager_Admin.html", "Ruby_Manager_Admin.html")
-          subprocess.run(["gh", "release", "upload", os.environ["RELEASE_TAG"], exe_out, win_zip, "--clobber", "--repo", os.environ["REPO"]], check=True)
+
+          subprocess.run([
+              "gh", "release", "upload", os.environ["RELEASE_TAG"],
+              rwc_exe, stu_exe, win_zip,
+              "--clobber", "--repo", os.environ["REPO"]
+          ], check=True)
