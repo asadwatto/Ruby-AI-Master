@@ -1,4 +1,4 @@
-name: Build Ruby AI V16 Suite (Mail Studio Dual-Card Box + Separate DB + Human Auto-Skip + Local 50727 WebApp + EXE)
+name: Build Ruby AI V17 Suite (Original Asad Admin & Mail Studio For Ruby + In-App Muse Creator + PC EXEs)
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   actions: write
 
 jobs:
-  prepare-ruby-v16:
+  prepare-ruby-v17:
     runs-on: ubuntu-latest
     outputs:
       release_tag: ${{ steps.prep.outputs.release_tag }}
@@ -19,30 +19,34 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Auto-Clean Older Root Bundle ZIPs (Keep ONLY RUBY_AI_V16 Bundle, Keep All Releases Safe!)
+      - name: Auto-Clean Old Root ZIPs (Keep ONLY V17 Bundle & MUSE_AURA_BASE Parts, Keep All Releases Safe!)
         run: |
           python3 - << 'EOF'
           import glob, os, subprocess
-          zips = [z for z in glob.glob("*.zip") if os.path.isfile(z) and "part" not in z.lower()]
-          if len(zips) > 1:
-              def rank(zp):
-                  low = zp.lower()
-                  bonus = 30000000000 if "ruby_ai_v16" in low else (10000000000 if "ruby_ai_v14" in low else 0)
-                  return bonus + os.path.getmtime(zp)
-              zips_sorted = sorted(zips, key=rank, reverse=True)
-              keep = zips_sorted[0]
-              for old_z in zips_sorted[1:]:
+          zips = [z for z in glob.glob("*.zip") if os.path.isfile(z)]
+          keep = set()
+          for z in zips:
+              low = z.lower()
+              if "muse_aura_base_part" in low or "part" in low:
+                  keep.add(z)
+          bundles = [z for z in zips if z not in keep]
+          if bundles:
+              bundles.sort(key=lambda p: (30000000000 if "v17" in p.lower() else 0) + os.path.getmtime(p), reverse=True)
+              keep.add(bundles[0])
+          to_rm = [z for z in zips if z not in keep]
+          if to_rm:
+              for old_z in to_rm:
                   subprocess.run(["git", "rm", "-f", "--ignore-unmatch", old_z], check=False)
                   if os.path.exists(old_z): os.remove(old_z)
               if subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
                   branch = os.environ.get("GITHUB_REF_NAME") or "main"
                   subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
                   subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
-                  subprocess.run(["git", "commit", "-m", f"chore: keep only {keep} [skip ci]"], check=True)
+                  subprocess.run(["git", "commit", "-m", "chore: keep only V17 bundle and Muse base parts [skip ci]"], check=True)
                   subprocess.run(["git", "push", "origin", f"HEAD:{branch}"], check=False)
           EOF
 
-      - name: Clean Artifacts & Create Ruby AI V16 Release (Keep All Old Releases Safe!)
+      - name: Create Versioned Ruby V17 Release (Preserve All Older Releases!)
         id: prep
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -50,50 +54,35 @@ jobs:
           RUN_NO: ${{ github.run_number }}
         run: |
           set -e
-          python3 - << 'EOF'
-          import json, os, urllib.request
-          tok, repo = os.environ.get("GH_TOKEN", ""), os.environ.get("REPO", "")
-          hdrs = {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"}
-          try:
-              req = urllib.request.Request(f"https://api.github.com/repos/{repo}/actions/artifacts?per_page=100", headers=hdrs)
-              with urllib.request.urlopen(req, timeout=15) as r:
-                  for a in json.loads(r.read().decode("utf-8", "replace")).get("artifacts", []):
-                      aid = a.get("id")
-                      if aid:
-                          dreq = urllib.request.Request(f"https://api.github.com/repos/{repo}/actions/artifacts/{aid}", headers=hdrs, method="DELETE")
-                          try: urllib.request.urlopen(dreq, timeout=10)
-                          except Exception: pass
-          except Exception:
-              pass
-          EOF
-
-          TAG="ruby-v16-${RUN_NO}"
-          NOTES="### Ruby AI V16 Master Suite (Mail Studio Dual-Card Floating Box + Separate DB + Human Check Auto-Skip + Retry Queue)
-          - **Dedicated Creator Cloud**: \`https://my-apps-key-default-rtdb.firebaseio.com\`
-          - **Ruby Web Creator V16 (Dual-Card Box + React DOB Fix + Black-Screen Recovery + Retry Queue)**: \`Ruby_Web_Creator.apk\` (\`com.rubyai.webcreator\`)
-          - **Local \`run.bat\` Web App (\`http://127.0.0.1:50727/studio\`)**: \`Ruby_Web_Creator_Local_50727_V16_WebApp.zip\`
-          - **Single-Window Windows Desktop EXE**: \`Ruby_Web_Creator_PC.exe\`
-          - **4 Non-Conflicting Ruby AI Clones (With Dual-Card Box + Shizuku Turbo + Litho Input Fix)**:
-            - \`Ruby_AI_Pro_Separate_Signed.apk\` (\`Ruby AI Pro\` — \`com.rubyai.pro\`)
-            - \`Ruby_AI_Clone1_Signed.apk\` (\`Ruby AI C1\` — \`com.rubyai.clv1\`)
-            - \`Ruby_AI_Clone2_Signed.apk\` (\`Ruby AI C2\` — \`com.rubyai.clv2\`)
-            - \`Ruby_AI_Clone3_Signed.apk\` (\`Ruby AI C3\` — \`com.rubyai.clv3\`)
-          - **Standalone Unified Asad Admin V16**: \`Asad_Admin_Ruby.apk\` (\`com.rubymanager.admin\`) & \`Asad_Admin_Panel.html\`"
+          TAG="ruby-v17-${RUN_NO}"
+          NOTES="### Ruby AI V17 Complete In-App Suite (Separate Updatable Mail Studio + Muse In-App Accounts Center + Shizuku)
+          - **Dedicated Encrypted Firebase Cloud**: \`https://my-apps-key-default-rtdb.firebaseio.com\`
+          - **3 Original Updatable Apps (For Ruby — Never Overwrites Your Old Mail Studio)**:
+            - \`Asad_Admin_For_Ruby.apk\` (\`Asad Admin (For Ruby)\` — \`com.asadfinal.asadadmin.forruby\`)
+            - \`Mail_Studio_For_Ruby.apk\` (\`Mail Studio (For Ruby)\` — \`com.asadfinal.mailstudio.forruby\`)
+            - \`Simple_Mail_For_Ruby.apk\` (\`Simple Mail (For Ruby)\` — \`com.asadfinal.simplemailstudio.forruby\`)
+          - **4 In-App Muse Creator APKs (\`com.facebook.aura\` + \`AuraAccountsCenterActivity\` + Official Shizuku)**:
+            - \`Muse_Ruby_Pro_Signed.apk\` (\`com.rubyai.musepro\`)
+            - \`Muse_Ruby_C1_Signed.apk\` (\`com.rubyai.musec1\`)
+            - \`Muse_Ruby_C2_Signed.apk\` (\`com.rubyai.musec2\`)
+            - \`Muse_Ruby_C3_Signed.apk\` (\`com.rubyai.musec3\`)
+          - **In-App Ruby Creator APK & Standalone Windows EXEs**: \`Ruby_Web_Creator.apk\`, \`Ruby_Web_Creator_PC.exe\`, \`Asad_Admin_For_Ruby.exe\`, \`Mail_Studio_For_Ruby.exe\`"
 
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$REPO" --title "Ruby AI V16 — Mail Studio Dual-Card + Local 50727 WebApp + EXE (#${RUN_NO})" --notes "$NOTES"
+            gh release edit "$TAG" --repo "$REPO" --title "Ruby AI V17 — Original Admin/Mail Studio (For Ruby) + Muse In-App Suite (#${RUN_NO})" --notes "$NOTES"
           else
-            gh release create "$TAG" --repo "$REPO" --title "Ruby AI V16 — Mail Studio Dual-Card + Local 50727 WebApp + EXE (#${RUN_NO})" --notes "$NOTES"
+            gh release create "$TAG" --repo "$REPO" --title "Ruby AI V17 — Original Admin/Mail Studio (For Ruby) + Muse In-App Suite (#${RUN_NO})" --notes "$NOTES"
           fi
           echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
 
   build-ruby-android:
-    needs: [prepare-ruby-v16]
+    needs: [prepare-ruby-v17]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
-      RELEASE_TAG: ${{ needs.prepare-ruby-v16.outputs.release_tag }}
+      RUN_NO: ${{ github.run_number }}
+      RELEASE_TAG: ${{ needs.prepare-ruby-v17.outputs.release_tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -102,70 +91,76 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Extract RUBY_AI_V16 Bundle & Compile Core APKs + Local 50727 WebApp ZIP
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.5'
+
+      - name: Build Original V21 `For Ruby` APKs + Muse In-App Creator APKs + Ruby Clones
         run: |
           set -e
           pip install pillow
           sudo apt-get update -qq && sudo apt-get install -y -qq smali || true
 
-          python3 - << 'EOF'
-          import ast, glob, os, sys, zipfile
-          zips = [z for z in glob.glob("*.zip") if os.path.isfile(z) and "part" not in z.lower()]
-          def rank(zp):
-              low = zp.lower()
-              bonus = 30000000000 if "ruby_ai_v16" in low else (10000000000 if "ruby_ai_v14" in low else 0)
-              return bonus + os.path.getmtime(zp)
-          extracted = False
-          for zp in sorted(zips, key=rank, reverse=True):
-              with zipfile.ZipFile(zp, "r") as zf:
-                  if any("build_ruby_apk.py" in n for n in zf.namelist()):
-                      print("Extracting RUBY_AI V16 bundle:", zp)
-                      zf.extractall(".")
-                      extracted = True
-                      break
-          if not extracted:
-              raise SystemExit("ERROR: Upload RUBY_AI_V16_MAIL_STUDIO_DUAL_BUNDLE.zip to Ruby-AI-Master repo root!")
-          sys.path.insert(0, os.path.abspath("scripts"))
-          import deep_ssl_unpinner, build_adai_apk, build_ruby_apk
-          print("[AST & RUNTIME IMPORT VERIFIED] Ruby V16 scripts ready!")
-          EOF
-
-          curl -fsSL -L -o /tmp/baksmali.jar "https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar" ||             curl -fsSL -L -o /tmp/baksmali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/baksmali-2.5.2.jar" || true
-          curl -fsSL -L -o /tmp/smali.jar "https://repo1.maven.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar" ||             curl -fsSL -L -o /tmp/smali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/smali-2.5.2.jar" || true
-          if [ -f /tmp/baksmali.jar ] && ! unzip -p /tmp/baksmali.jar META-INF/MANIFEST.MF 2>/dev/null | grep -qi "Main-Class"; then
-            rm -f /tmp/baksmali.jar /tmp/smali.jar
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK_ROOT"; export ANDROID_SDK_ROOT="$SDK_ROOT"
+          if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            (yes 2>/dev/null || true) | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           fi
 
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          python3 - << 'EOF'
+          import ast, glob, os, re, sys, zipfile
+          zips = [z for z in glob.glob("*.zip") if os.path.isfile(z) and "muse_aura_base" not in z.lower() and "part" not in z.lower()]
+          zips.sort(key=lambda p: (30000000000 if "v17" in p.lower() else 0) + os.path.getmtime(p), reverse=True)
+          for zp in zips:
+              with zipfile.ZipFile(zp, "r") as zf:
+                  if any("build_muse_apk.py" in n or "build_ruby_apk.py" in n for n in zf.namelist()):
+                      print("Extracting V17 bundle:", zp)
+                      zf.extractall(".")
+                      break
+
+          # Auto-increment versionCode so Asad_Admin_For_Ruby & Mail_Studio_For_Ruby update IN-PLACE forever!
+          run_num = max(1, int(os.environ.get("RUN_NO") or "1"))
+          dyn_vc = 200 + run_num
+          for bg in glob.glob("android_forruby_*/app/build.gradle"):
+              t = open(bg, encoding="utf-8").read()
+              t = re.sub(r"versionCode\s+\d+", f"versionCode {dyn_vc}", t)
+              t = re.sub(r"versionName\s+'[^']+'", f"versionName '1.{dyn_vc}'", t)
+              open(bg, "w", encoding="utf-8").write(t)
+
+          sys.path.insert(0, os.path.abspath("scripts"))
+          import deep_ssl_unpinner, build_adai_apk, build_ruby_apk, build_muse_apk
+          print("[VERIFIED] All V17 build modules ready!")
+          EOF
+
+          mkdir -p /tmp/final_apks
+          # 1) Build Original V21 `Asad Admin (For Ruby)`, `Mail Studio (For Ruby)`, `Simple Mail (For Ruby)` via Gradle!
+          for pair in "android_forruby_asad_admin:Asad_Admin_For_Ruby.apk" "android_forruby_mail_studio:Mail_Studio_For_Ruby.apk" "android_forruby_simple_mail:Simple_Mail_For_Ruby.apk"; do
+            DIR="${pair%%:*}"
+            OUT="${pair##*:}"
+            if [ -d "$DIR" ]; then
+              echo "Building Original V21 $OUT ..."
+              (cd "$DIR" && gradle assembleRelease --no-daemon)
+              APK_BUILT=$(find "$DIR/app/build/outputs/apk" -name "*.apk" | head -n 1)
+              cp "$APK_BUILT" "/tmp/final_apks/$OUT"
+            fi
+          done
+
+          # 2) Compile V17 Mod DEX Engines & Ruby_Web_Creator.apk
+          curl -fsSL -L -o /tmp/baksmali.jar "https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar" ||             curl -fsSL -L -o /tmp/baksmali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/baksmali-2.5.2.jar" || true
+          curl -fsSL -L -o /tmp/smali.jar "https://repo1.maven.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar" ||             curl -fsSL -L -o /tmp/smali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/smali-2.5.2.jar" || true
+
           ANDROID_JAR=$(ls -d "$SDK_ROOT"/platforms/android-*/android.jar | sort -V | tail -n 1)
           BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
-          D8="$BUILD_TOOLS/d8"
-          AAPT2="$BUILD_TOOLS/aapt2"
-          ZIPALIGN="$BUILD_TOOLS/zipalign"
-          APKSIGNER="$BUILD_TOOLS/apksigner"
-          KS_PATH="keystore/asadwatto_v1.jks"
-          KS_PASS="asad1122"
-          KEY_ALIAS="asadwattokey"
+          D8="$BUILD_TOOLS/d8"; AAPT2="$BUILD_TOOLS/aapt2"; ZIPALIGN="$BUILD_TOOLS/zipalign"; APKSIGNER="$BUILD_TOOLS/apksigner"
+          KS_PATH="keystore/asadwatto_v1.jks"; KS_PASS="asad1122"; KEY_ALIAS="asadwattokey"
 
-          mkdir -p out/V1 out/V2 out/PRO b_v1 b_v2 b_pro /tmp/adm_build/cls /tmp/web_build/cls /tmp/final_apks
-
+          mkdir -p out/V1 out/V2 out/PRO b_v1 b_v2 b_pro /tmp/web_build/cls
           javac -encoding UTF-8 -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_v1 src_common/com/ad/mod/*.java src_v1_clean/com/ad/mod/*.java
           "$D8" --min-api 24 --lib "$ANDROID_JAR" --output out/V1 $(find b_v1 -name "*.class")
-
           javac -encoding UTF-8 -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_v2 src_common/com/ad/mod/*.java src_v2_ultra/com/ad/mod/*.java
           "$D8" --min-api 24 --lib "$ANDROID_JAR" --output out/V2 $(find b_v2 -name "*.class")
-
           javac -encoding UTF-8 -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d b_pro src_common/com/ad/mod/*.java src_v3_gemini/com/ad/mod/*.java
           "$D8" --min-api 24 --lib "$ANDROID_JAR" --output out/PRO $(find b_pro -name "*.class")
-
-          "$AAPT2" compile --dir admin_app_src/res -o /tmp/adm_build/res.zip
-          "$AAPT2" link -o /tmp/adm_build/unaligned.apk -I "$ANDROID_JAR" --manifest admin_app_src/AndroidManifest.xml -A admin_app_src/assets /tmp/adm_build/res.zip --java /tmp/adm_build/cls
-          javac -encoding UTF-8 -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d /tmp/adm_build/cls $(find /tmp/adm_build/cls admin_app_src/src -name "*.java")
-          "$D8" --min-api 21 --lib "$ANDROID_JAR" --output /tmp/adm_build $(find /tmp/adm_build/cls -name "*.class")
-          (cd /tmp/adm_build && zip -0 unaligned.apk classes.dex)
-          "$ZIPALIGN" -f -p 4 /tmp/adm_build/unaligned.apk /tmp/adm_build/aligned.apk
-          "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true             --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS"             --out /tmp/final_apks/Asad_Admin_Ruby.apk /tmp/adm_build/aligned.apk
-          cp admin_app_src/assets/admin.html /tmp/final_apks/Asad_Admin_Panel.html
 
           "$AAPT2" compile --dir web_creator_app/res -o /tmp/web_build/res.zip
           "$AAPT2" link -o /tmp/web_build/unaligned.apk -I "$ANDROID_JAR" --manifest web_creator_app/AndroidManifest.xml /tmp/web_build/res.zip --java /tmp/web_build/cls
@@ -173,70 +168,68 @@ jobs:
           "$D8" --min-api 22 --lib "$ANDROID_JAR" --output /tmp/web_build $(find /tmp/web_build/cls -name "*.class")
           (cd /tmp/web_build && zip -0 unaligned.apk classes.dex)
           "$ZIPALIGN" -f -p 4 /tmp/web_build/unaligned.apk /tmp/web_build/aligned.apk
-          "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true             --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS"             --out /tmp/final_apks/Ruby_Web_Creator.apk /tmp/web_build/aligned.apk
+          "$APKSIGNER" sign --min-sdk-version 21 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true             --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS"             --out /tmp/final_apks/Ruby_Web_Creator.apk /tmp/web_build/aligned.apk
 
+          # 3) Assemble Muse Base APK from MUSE_AURA_BASE_PART1.zip + MUSE_AURA_BASE_PART2.zip (or muse-apk-vault) & Build 4 In-App Muse Creator APKs!
           python3 - << 'EOF'
-          import os, zipfile
-          with zipfile.ZipFile("/tmp/final_apks/Ruby_Web_Creator_Local_50727_V16_WebApp.zip", "w", zipfile.ZIP_DEFLATED) as wz:
-              for fn in sorted(os.listdir("Web_App_Ruby_Creator")):
-                  fp = os.path.join("Web_App_Ruby_Creator", fn)
-                  if os.path.isfile(fp): wz.write(fp, fn)
+          import os, re, zipfile, subprocess
+          repo = os.environ["REPO"]
+          out_muse = "/tmp/muse_aura_clean.apk"
+          p1 = "MUSE_AURA_BASE_PART1_V17.zip" if os.path.exists("MUSE_AURA_BASE_PART1_V17.zip") else "MUSE_AURA_BASE_PART1.zip"
+          p2 = "MUSE_AURA_BASE_PART2_V17.zip" if os.path.exists("MUSE_AURA_BASE_PART2_V17.zip") else "MUSE_AURA_BASE_PART2.zip"
+          if not (os.path.exists(p1) and os.path.exists(p2)):
+              os.makedirs("/tmp/mvault", exist_ok=True)
+              subprocess.run(["gh", "release", "download", "muse-apk-vault", "--repo", repo, "--dir", "/tmp/mvault", "--clobber"], check=False)
+              if os.path.exists("/tmp/mvault/muse_aura_clean.apk"):
+                  os.replace("/tmp/mvault/muse_aura_clean.apk", out_muse)
+          if os.path.exists(p1) and os.path.exists(p2):
+              with zipfile.ZipFile(out_muse, "w") as zout:
+                  for p in (p1, p2):
+                      with zipfile.ZipFile(p, "r") as zin:
+                          for info in zin.infolist():
+                              fn = info.filename
+                              ni = zipfile.ZipInfo(filename=fn, date_time=info.date_time)
+                              ni.external_attr = info.external_attr
+                              ni.compress_type = zipfile.ZIP_STORED if (fn == "resources.arsc" or fn.endswith(".so") or re.match(r"^classes\d*\.dex$", fn)) else zipfile.ZIP_DEFLATED
+                              zout.writestr(ni, zin.read(fn))
+              print("Assembled /tmp/muse_aura_clean.apk:", os.path.getsize(out_muse))
+              if subprocess.run(["gh", "release", "view", "muse-apk-vault", "--repo", repo], capture_output=True).returncode != 0:
+                  subprocess.run(["gh", "release", "create", "muse-apk-vault", out_muse, "--prerelease", "--repo", repo, "--title", "Muse Base APK Vault (Do Not Delete)", "--notes", "Auto-saved Muse base APK"], check=False)
           EOF
 
-      - name: Fetch Base APK from base-apk-vault, Build 4 Separate Clones & Upload All Assets
-        run: |
-          set -e
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
-          APKSIGNER="$BUILD_TOOLS/apksigner"
-          KS_PATH="keystore/asadwatto_v1.jks"
+          export RUBY_KS_PASS="asad1122" RUBY_KEY_ALIAS="asadwattokey" RUBY_PRO_DEX="out/PRO/classes.dex"
+          export BAKSMALI_JAR="/tmp/baksmali.jar" SMALI_JAR="/tmp/smali.jar"
 
+          if [ -f "/tmp/muse_aura_clean.apk" ]; then
+            python3 scripts/build_muse_apk.py "/tmp/muse_aura_clean.apk" "out/V1/classes.dex" "out/V2/classes.dex" "/tmp/final_apks" "$BUILD_TOOLS" "$KS_PATH"
+          fi
+
+          # 4) Also build 4 Stella Ruby AI Clones if base-apk-vault exists!
           python3 - << 'EOF'
-          import os, re, shutil, zipfile, subprocess
-          repo, out_base, in_dir = os.environ["REPO"], "/tmp/base_clean.apk", "/tmp/input_apk"
-          os.makedirs(in_dir, exist_ok=True)
-          def try_dir(d):
-              if not os.path.isdir(d): return False
-              ents = [os.path.join(d, f) for f in os.listdir(d) if os.path.isfile(os.path.join(d, f))]
-              parts = sorted([p for p in ents if "part" in os.path.basename(p).lower() and not p.lower().endswith(".zip")],
-                             key=lambda x: [int(c) if c.isdigit() else c.lower() for c in re.split(r'(\d+)', os.path.basename(x))])
-              if len(parts) >= 2:
-                  with open(out_base, "wb") as out_f:
-                      for p in parts: shutil.copyfileobj(open(p, "rb"), out_f)
-                  if os.path.getsize(out_base) > 30_000_000 and zipfile.is_zipfile(out_base): return True
-              apks = [a for a in ents if a.lower().endswith(".apk") and os.path.getsize(a) > 40_000_000 and not a.lower().endswith(".idsig")]
-              apks.sort(key=lambda a: (0 if ("base" in os.path.basename(a).lower() or "orig" in os.path.basename(a).lower()) else 1, -os.path.getsize(a)))
-              if apks and zipfile.is_zipfile(apks[0]):
-                  shutil.copy2(apks[0], out_base)
-                  return True
-              return False
-          found = try_dir("apk") or try_dir(".")
-          if not found:
-              for t in ("base-apk-vault", "ruby-v13-latest"):
-                  td = os.path.join(in_dir, t); os.makedirs(td, exist_ok=True)
-                  subprocess.run(["gh", "release", "download", t, "--repo", repo, "--dir", td, "--clobber"], check=False)
-                  if try_dir(td): found = True; break
-                  shutil.rmtree(td, ignore_errors=True)
-          if not found: open("/tmp/NO_BASE_APK", "w").write("1")
+          import os, shutil, zipfile, subprocess
+          repo, out_b = os.environ["REPO"], "/tmp/base_clean.apk"
+          os.makedirs("/tmp/bvault", exist_ok=True)
+          subprocess.run(["gh", "release", "download", "base-apk-vault", "--repo", repo, "--dir", "/tmp/bvault", "--clobber"], check=False)
+          for f in os.listdir("/tmp/bvault"):
+              fp = os.path.join("/tmp/bvault", f)
+              if f.endswith(".apk") and os.path.getsize(fp) > 40_000_000 and zipfile.is_zipfile(fp):
+                  shutil.copy2(fp, out_b); break
           EOF
-
-          if [ ! -f "/tmp/NO_BASE_APK" ]; then
-            export RUBY_KS_PASS="asad1122" RUBY_KEY_ALIAS="asadwattokey" RUBY_PRO_DEX="out/PRO/classes.dex"
-            export BAKSMALI_JAR="/tmp/baksmali.jar" SMALI_JAR="/tmp/smali.jar"
+          if [ -f "/tmp/base_clean.apk" ]; then
             python3 scripts/build_ruby_apk.py "/tmp/base_clean.apk" "out/V1/classes.dex" "out/V2/classes.dex" "/tmp/final_apks" "$BUILD_TOOLS" "$KS_PATH"
           fi
 
           rm -f /tmp/final_apks/*.idsig
           for apk in /tmp/final_apks/*.apk; do
-            [ -f "$apk" ] && "$APKSIGNER" verify --verbose "$apk" | head -n 5
+            echo "=== Verifying Certificate: $(basename "$apk") ==="
+            "$APKSIGNER" verify --min-sdk-version 21 --verbose "$apk" | head -n 5
           done
 
           python3 - << 'EOF'
           import glob, os, time, subprocess
           repo, tag = os.environ["REPO"], os.environ["RELEASE_TAG"]
           for fpath in sorted(glob.glob("/tmp/final_apks/*")):
-              if not os.path.isfile(fpath) or fpath.endswith(".idsig") or os.path.getsize(fpath) == 0:
-                  continue
+              if not os.path.isfile(fpath) or fpath.endswith(".idsig") or os.path.getsize(fpath) == 0: continue
               fname = os.path.basename(fpath)
               for attempt in range(1, 5):
                   r = subprocess.run(["gh", "release", "upload", tag, fpath, "--clobber", "--repo", repo], capture_output=True, text=True)
@@ -246,17 +239,17 @@ jobs:
                   subprocess.run(["gh", "release", "delete-asset", tag, fname, "--yes", "--repo", repo], check=False)
                   time.sleep(2 * attempt)
               else:
-                  raise SystemExit(f"Upload failed for {fname}")
+                  raise SystemExit(f"Upload failed: {fname}")
           EOF
           gh release edit "$RELEASE_TAG" --latest --repo "$REPO"
 
   build-ruby-windows-pc:
-    needs: [prepare-ruby-v16]
+    needs: [prepare-ruby-v17]
     runs-on: windows-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
-      RELEASE_TAG: ${{ needs.prepare-ruby-v16.outputs.release_tag }}
+      RELEASE_TAG: ${{ needs.prepare-ruby-v17.outputs.release_tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -264,23 +257,37 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Compile Single-Window Ruby_Web_Creator_PC.exe
+      - name: Build Standalone Windows EXEs (Ruby_Web_Creator_PC.exe + Asad_Admin_For_Ruby.exe + Mail_Studio_For_Ruby.exe)
         shell: python
         run: |
           import glob, os, zipfile, subprocess, sys
-          zips = [z for z in glob.glob("*.zip") if os.path.isfile(z) and "part" not in z.lower()]
-          def rank(zp):
-              low = zp.lower()
-              bonus = 30000000000 if "ruby_ai_v16" in low else (10000000000 if "ruby_ai_v14" in low else 0)
-              return bonus + os.path.getmtime(zp)
-          for zp in sorted(zips, key=rank, reverse=True):
+          zips = [z for z in glob.glob("*.zip") if os.path.isfile(z) and "muse_aura_base" not in z.lower() and "part" not in z.lower()]
+          zips.sort(key=lambda p: (30000000000 if "v17" in p.lower() else 0) + os.path.getmtime(p), reverse=True)
+          for zp in zips:
               with zipfile.ZipFile(zp, "r") as zf:
                   if any("ruby_web_creator_pc.py" in n for n in zf.namelist()):
                       zf.extractall("."); break
+
           subprocess.run([sys.executable, "-m", "pip", "install", "flask", "requests", "pywebview", "playwright", "pyinstaller"], check=True)
+          built = []
+
+          # 1) Ruby_Web_Creator_PC.exe (Single-Window Desktop Creator App)
           rwc_dir = os.path.abspath("pc_ruby_web_creator")
           subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed",
-                          "--name", "Ruby_Web_Creator_PC", "--collect-all", "playwright",
-                          "--icon", "app_icon.ico", "ruby_web_creator_pc.py"], cwd=rwc_dir, check=True)
-          exe_out = os.path.join(rwc_dir, "dist", "Ruby_Web_Creator_PC.exe")
-          subprocess.run(["gh", "release", "upload", os.environ["RELEASE_TAG"], exe_out, "--clobber", "--repo", os.environ["REPO"]], check=True)
+                          "--name", "Ruby_Web_Creator_PC", "--collect-all", "playwright", "--icon", "app_icon.ico", "ruby_web_creator_pc.py"], cwd=rwc_dir, check=True)
+          built.append(os.path.join(rwc_dir, "dist", "Ruby_Web_Creator_PC.exe"))
+
+          # 2) Asad_Admin_For_Ruby.exe (Original V21 Admin on Separate Firebase)
+          adm_dir = os.path.abspath("pc_forruby_asad_admin")
+          subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed",
+                          "--name", "Asad_Admin_For_Ruby", "--add-data", "ultra_admin_ui.html;.", "--icon", "app_icon.ico", "ultra_admin_app.py"], cwd=adm_dir, check=True)
+          built.append(os.path.join(adm_dir, "dist", "Asad_Admin_For_Ruby.exe"))
+
+          # 3) Mail_Studio_For_Ruby.exe (Original V21 Client Mail Studio on Separate Firebase)
+          ms_dir = os.path.abspath("pc_forruby_mail_studio")
+          subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed",
+                          "--name", "Mail_Studio_For_Ruby", "--add-data", "client_ui.html;.", "--add-data", "ultra_admin_ui.html;.", "--icon", "app_icon.ico", "mail_app.py"], cwd=ms_dir, check=True)
+          built.append(os.path.join(ms_dir, "dist", "Mail_Studio_For_Ruby.exe"))
+
+          for exe_p in built:
+              subprocess.run(["gh", "release", "upload", os.environ["RELEASE_TAG"], exe_p, "--clobber", "--repo", os.environ["REPO"]], check=True)
