@@ -19,33 +19,6 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Auto-Clean Old Root ZIPs (Keep ONLY V17 Bundle & MUSE_AURA_BASE Parts, Keep All Releases Safe!)
-        run: |
-          python3 - << 'EOF'
-          import glob, os, subprocess
-          zips = [z for z in glob.glob("*.zip") if os.path.isfile(z)]
-          keep = set()
-          for z in zips:
-              low = z.lower()
-              if "muse_aura_base_part" in low or "part" in low:
-                  keep.add(z)
-          bundles = [z for z in zips if z not in keep]
-          if bundles:
-              bundles.sort(key=lambda p: (30000000000 if "v17" in p.lower() else 0) + os.path.getmtime(p), reverse=True)
-              keep.add(bundles[0])
-          to_rm = [z for z in zips if z not in keep]
-          if to_rm:
-              for old_z in to_rm:
-                  subprocess.run(["git", "rm", "-f", "--ignore-unmatch", old_z], check=False)
-                  if os.path.exists(old_z): os.remove(old_z)
-              if subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
-                  branch = os.environ.get("GITHUB_REF_NAME") or "main"
-                  subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
-                  subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
-                  subprocess.run(["git", "commit", "-m", "chore: keep only V17 bundle and Muse base parts [skip ci]"], check=True)
-                  subprocess.run(["git", "push", "origin", f"HEAD:{branch}"], check=False)
-          EOF
-
       - name: Create Versioned Ruby V17 Release (Preserve All Older Releases!)
         id: prep
         env:
@@ -126,6 +99,30 @@ jobs:
               t = re.sub(r"versionCode\s+\d+", f"versionCode {dyn_vc}", t)
               t = re.sub(r"versionName\s+'[^']+'", f"versionName '1.{dyn_vc}'", t)
               open(bg, "w", encoding="utf-8").write(t)
+
+
+          # Fix 1: Ensure custom Aura permissions rewrite cleanly in build_adai_apk.py
+          if os.path.exists("scripts/build_adai_apk.py"):
+              bt = open("scripts/build_adai_apk.py", encoding="utf-8").read()
+              bt = bt.replace(
+                  "elif orig_base_pkg in norm_p:\n                            s_i = ensure_str(norm_p.replace(orig_base_pkg, target_pkg))\n                        elif JAVA_BASE_PKG in norm_p:",
+                  "elif orig_base_pkg in norm_p:\n                            s_i = ensure_str(norm_p.replace(orig_base_pkg, target_pkg))\n                            a_raw, a_dtype, a_data = s_i, TYPE_STRING, s_i\n                        elif JAVA_BASE_PKG in norm_p:"
+              )
+              ast.parse(bt)
+              open("scripts/build_adai_apk.py", "w", encoding="utf-8").write(bt)
+
+          # Fix 2: Make deep_ssl_unpinner.py use org.jf.baksmali.Main / system baksmali CLI when Maven jar lacks Main-Class!
+          if os.path.exists("scripts/deep_ssl_unpinner.py"):
+              ut = open("scripts/deep_ssl_unpinner.py", encoding="utf-8").read()
+              ut = ut.replace(
+                  '["java", "-Xmx3g", "-jar", baksmali_jar, "d", in_dex, "-o", smali_dir]',
+                  '(["baksmali", "d", in_dex, "-o", smali_dir] if shutil.which("baksmali") else ["java", "-Xmx3g", "-cp", baksmali_jar, "org.jf.baksmali.Main", "d", in_dex, "-o", smali_dir])'
+              ).replace(
+                  '["java", "-Xmx3g", "-jar", smali_jar, "a", smali_dir, "-o", out_dex]',
+                  '(["smali", "a", smali_dir, "-o", out_dex] if shutil.which("smali") else ["java", "-Xmx3g", "-cp", smali_jar, "org.jf.smali.Main", "a", smali_dir, "-o", out_dex])'
+              )
+              ast.parse(ut)
+              open("scripts/deep_ssl_unpinner.py", "w", encoding="utf-8").write(ut)
 
           sys.path.insert(0, os.path.abspath("scripts"))
           import deep_ssl_unpinner, build_adai_apk, build_ruby_apk, build_muse_apk
