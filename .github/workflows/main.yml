@@ -60,20 +60,19 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Extract Bundle & Build All Ruby + Muse + Web Creator + Dedicated APKs
+      - name: Install Tools & Accept SDK Licenses
         run: |
           set -eo pipefail
           python3 -m pip install --upgrade pip pillow
           sudo apt-get update -qq && sudo apt-get install -y -qq smali zip unzip || true
-
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          export ANDROID_HOME="$SDK_ROOT"
-          export ANDROID_SDK_ROOT="$SDK_ROOT"
           if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
             (yes 2>/dev/null || true) | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           fi
 
-          cat << 'PYEOF' > /tmp/prep_ruby_v20.py
+      - name: Extract Ruby Bundle & Pack V20 ZIPs
+        shell: python3 {0}
+        run: |
           import glob, os, re, zipfile
 
           zips = [z for z in glob.glob("*.zip") if os.path.isfile(z) and "muse_aura_base" not in z.lower() and "part" not in z.lower()]
@@ -125,9 +124,13 @@ jobs:
                               fp = os.path.join(r, f)
                               bz.write(fp, fp)
           print("[OK] Packed RUBY_AI_V20_COMPLETE_SUITE_BUNDLE.zip + Local BAT ZIP")
-          PYEOF
-          sed -i 's/^          //' /tmp/prep_ruby_v20.py
-          python3 /tmp/prep_ruby_v20.py
+
+      - name: Build Dedicated APKs, DEX Engines & Ruby Web Creator APK
+        run: |
+          set -eo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
 
           for pair in "android_forruby_asad_admin:Asad_Admin_For_Ruby.apk" "android_forruby_mail_studio:Mail_Studio_For_Ruby.apk" "android_forruby_ruby_simple:Ruby_Simple_For_Ruby.apk"; do
             DIR="${pair%%:*}"
@@ -179,7 +182,9 @@ jobs:
             --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
             --out /tmp/final_apks/Ruby_Web_Creator.apk /tmp/web_build/aligned.apk
 
-          cat << 'PYEOF' > /tmp/fetch_muse_and_base.py
+      - name: Assemble Muse Base & Fetch Stella Base APK
+        shell: python3 {0}
+        run: |
           import os, re, shutil, subprocess, zipfile
 
           repo = os.environ["REPO"]
@@ -219,9 +224,14 @@ jobs:
                   print("[FOUND STELLA BASE APK IN]:", t)
                   break
               shutil.rmtree(td, ignore_errors=True)
-          PYEOF
-          sed -i 's/^          //' /tmp/fetch_muse_and_base.py
-          python3 /tmp/fetch_muse_and_base.py
+
+      - name: Build Muse & Ruby Clones + Verify Certificates
+        run: |
+          set -eo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          KS_PATH="keystore/asadwatto_v1.jks"
 
           export RUBY_KS_PASS="asad1122"
           export RUBY_KEY_ALIAS="asadwattokey"
@@ -247,7 +257,9 @@ jobs:
             fi
           done
 
-          cat << 'PYEOF' > /tmp/upload_ruby_assets.py
+      - name: Upload All Ruby APKs & ZIPs To Release
+        shell: python3 {0}
+        run: |
           import glob, os, subprocess, time
 
           repo = os.environ["REPO"]
@@ -267,10 +279,7 @@ jobs:
                   time.sleep(2 * attempt)
               else:
                   raise SystemExit(f"Upload failed: {fname}")
-          PYEOF
-          sed -i 's/^          //' /tmp/upload_ruby_assets.py
-          python3 /tmp/upload_ruby_assets.py
-          gh release edit "$RELEASE_TAG" --latest --repo "$REPO"
+          subprocess.run(["gh", "release", "edit", tag, "--latest", "--repo", repo], check=False)
 
   build-ruby-windows-pc:
     needs: [prepare-ruby-release]
