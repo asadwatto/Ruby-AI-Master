@@ -1,4 +1,4 @@
-name: Build Ruby AI V18 Complete Suite (Dedicated V11 Client/Admin + Muse In-App + Ruby Web Creator + PC EXEs + BAT)
+name: Build Ruby AI V20 Complete Suite (Updated Ruby Web Creator + Dual Lock + Admin 1st/2nd Mail + Full Release ZIPs)
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   actions: write
 
 jobs:
-  prepare-ruby-v18:
+  prepare-ruby-v20:
     runs-on: ubuntu-latest
     outputs:
       release_tag: ${{ steps.prep.outputs.release_tag }}
@@ -19,42 +19,37 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Create Versioned Ruby V18 Release (Keep All Old Releases Safe!)
+      - name: Create Versioned Ruby V20 Release
         id: prep
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           RUN_NO: ${{ github.run_number }}
         run: |
-          set -e
-          TAG="ruby-v18-${RUN_NO}"
-          NOTES="### Ruby AI V18 Complete Master Suite (Dedicated V11 Client/Admin + Muse SDK-34 Fix + Ruby Web Creator + EXEs + BAT)
-          - **4-Cloud Auto-Sync**: \`mail-studio-ba9c8\`, \`my-apps-key\`, \`asad-admin-8dc04\`, \`mail-3ff4a\` (All keys work automatically!)
-          - **3 Latest Dedicated-V11 Updatable Apps (For Ruby — Separate Packages)**:
-            - \`Asad_Admin_For_Ruby.apk\` (\`com.asadfinal.asadadmin.forruby\`)
-            - \`Mail_Studio_For_Ruby.apk\` (\`com.asadfinal.mailstudio.forruby\`)
-            - \`Ruby_Simple_For_Ruby.apk\` (\`com.asadfinal.rubysimple.forruby\`)
-          - **4 Muse In-App Creator APKs (SDK-34 Parse-Fix + \`Mode:MiniWin\` & \`Mode:Native\` + Optional Shizuku)**:
-            - \`Muse_Ruby_Pro_Signed.apk\`, \`Muse_Ruby_C1_Signed.apk\`, \`Muse_Ruby_C2_Signed.apk\`, \`Muse_Ruby_C3_Signed.apk\`
-          - **Ruby Web Creator (Mobile APK + Local \`run.bat\` WebApp ZIP + Windows EXEs)**:
-            - \`Ruby_Web_Creator.apk\`, \`Ruby_Web_Creator_Local_50727_V18_WebApp.zip\`
-            - \`Ruby_Web_Creator_PC.exe\`, \`Asad_Admin_For_Ruby.exe\`, \`Mail_Studio_For_Ruby.exe\`, \`Ruby_Simple_For_Ruby.exe\`"
+          set -eo pipefail
+          TAG="ruby-v20-${RUN_NO}"
+          NOTES="### Ruby AI V20 — Updated Ruby Web Creator + Dual Lock (App + PiP) + Admin 1st/2nd Mail + Full ZIPs
+          - **Full Ready Bundle ZIP**: \`RUBY_AI_V20_COMPLETE_SUITE_BUNDLE.zip\`
+          - **Updated Ruby Web Creator (APK + PC EXE + Local 50727 .BAT ZIP)**: \`Ruby_Web_Creator.apk\`, \`Ruby_Web_Creator_PC.exe\`, \`Ruby_Web_Creator_V20_Local_BAT.zip\`
+          - **Updatable Mail Studio Apps (For Ruby)**: \`Asad_Admin_For_Ruby.apk\`, \`Mail_Studio_For_Ruby.apk\`, \`Ruby_Simple_For_Ruby.apk\` + Windows \`.exe\`s
+          - **Admin 1st/2nd Mail Control & Separate Dual Locks**: App Startup Lock (\`key\`) + Separate PiP Mail Box Password (\`pip_lock_pass\`)
+          - **Combined In-App Muse Mini-Window & Zero-Exit In-Place Reset**"
 
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$REPO" --title "Ruby AI V18 — Dedicated V11 Client/Admin + Muse & Web Creator Suite (#${RUN_NO})" --notes "$NOTES"
+            gh release edit "$TAG" --repo "$REPO" --title "Ruby AI V20 — Web Creator + Dual Lock + In-App Muse (#${RUN_NO})" --notes "$NOTES"
           else
-            gh release create "$TAG" --repo "$REPO" --title "Ruby AI V18 — Dedicated V11 Client/Admin + Muse & Web Creator Suite (#${RUN_NO})" --notes "$NOTES"
+            gh release create "$TAG" --repo "$REPO" --title "Ruby AI V20 — Web Creator + Dual Lock + In-App Muse (#${RUN_NO})" --notes "$NOTES"
           fi
           echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
 
   build-ruby-android:
-    needs: [prepare-ruby-v18]
+    needs: [prepare-ruby-v20]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
       RUN_NO: ${{ github.run_number }}
-      RELEASE_TAG: ${{ needs.prepare-ruby-v18.outputs.release_tag }}
+      RELEASE_TAG: ${{ needs.prepare-ruby-v20.outputs.release_tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,9 +62,9 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Build Dedicated V11 `For Ruby` APKs + Ruby Web Creator + Muse In-App APKs + Ruby Clones
+      - name: Upgrade Ruby Web Creator + Clones + Admin to V20, Pack Full V20 ZIPs & Build All Signed APKs
         run: |
-          set -e
+          set -eo pipefail
           pip install pillow
           sudo apt-get update -qq && sudo apt-get install -y -qq smali || true
 
@@ -80,48 +75,664 @@ jobs:
           fi
 
           python3 - << 'EOF'
-          import ast, glob, os, re, sys, zipfile
+          import ast, base64, glob, hashlib, hmac, os, re, shutil, struct, zipfile
+
           zips = [z for z in glob.glob("*.zip") if os.path.isfile(z) and "muse_aura_base" not in z.lower() and "part" not in z.lower()]
-          zips.sort(key=lambda p: (40000000000 if "v18" in p.lower() else (20000000000 if "v17" in p.lower() else 0)) + os.path.getmtime(p), reverse=True)
+          zips.sort(key=lambda p: (80000000000 if "v20" in p.lower() else (60000000000 if "v18" in p.lower() else (30000000000 if "v17" in p.lower() else 10000000000))) + os.path.getmtime(p), reverse=True)
           extracted = False
           for zp in zips:
               with zipfile.ZipFile(zp, "r") as zf:
-                  if any("build_muse_apk.py" in n or "build_ruby_apk.py" in n for n in zf.namelist()):
-                      print("Extracting V18 bundle:", zp)
+                  if any("AdUltraEngine.java" in n for n in zf.namelist()):
+                      print("Extracting full bundle:", zp)
                       zf.extractall(".")
                       extracted = True
                       break
           if not extracted:
-              raise SystemExit("ERROR: Upload RUBY_AI_V18_COMPLETE_SUITE_BUNDLE.zip to Ruby-AI-Master repo root!")
+              raise SystemExit("ERROR: Upload RUBY_AI_V18_COMPLETE_SUITE_BUNDLE.zip from Google Drive to repo root!")
 
           run_num = max(1, int(os.environ.get("RUN_NO") or "1"))
-          dyn_vc = 300 + run_num
+          dyn_vc = 550 + run_num
           for bg in glob.glob("android_forruby_*/app/build.gradle"):
               t = open(bg, encoding="utf-8").read()
               t = re.sub(r"versionCode\s+\d+", f"versionCode {dyn_vc}", t)
               t = re.sub(r"versionName\s+'[^']+'", f"versionName '1.{dyn_vc}'", t)
               open(bg, "w", encoding="utf-8").write(t)
 
-          sys.path.insert(0, os.path.abspath("scripts"))
-          import deep_ssl_unpinner, build_adai_apk, build_ruby_apk, build_muse_apk
-          print("[VERIFIED] All V18 build modules ready!")
+          vk = b"AsadWattoV1_Shield_6023_Asad!"
+          def dec_v(b64s):
+              raw = base64.b64decode(b64s)
+              return bytes([raw[i] ^ vk[i % len(vk)] for i in range(len(raw))])
+          ASSET_SEC = dec_v("AAAAAAAAAAAAAAAAEhsaABg3K0RVU14Ad0NTVw==")
+
+          def av15_dec(raw):
+              if raw[:4] != b"AV15": return None
+              nonce, cip = raw[4:16], raw[48:]
+              pl = bytearray(len(cip))
+              off = blk = 0
+              while off < len(cip):
+                  ks = hmac.new(ASSET_SEC, nonce + struct.pack(">I", blk), hashlib.sha256).digest()
+                  ck = min(32, len(cip) - off)
+                  for j in range(ck): pl[off + j] = cip[off + j] ^ ks[j]
+                  off += ck; blk += 1
+              return bytes(pl)
+
+          def av15_enc(pl):
+              nonce = os.urandom(12)
+              tag = hmac.new(ASSET_SEC, b"AV15_AUTH" + nonce + pl, hashlib.sha256).digest()
+              cip = bytearray(len(pl))
+              off = blk = 0
+              while off < len(pl):
+                  ks = hmac.new(ASSET_SEC, nonce + struct.pack(">I", blk), hashlib.sha256).digest()
+                  ck = min(32, len(pl) - off)
+                  for j in range(ck): cip[off + j] = pl[off + j] ^ ks[j]
+                  off += ck; blk += 1
+              return b"AV15" + nonce + tag + bytes(cip)
+
+          ADMIN_V20_ADDON = r'''
+<script>
+(function(){
+  window.__v20GenPip = function(){
+    var chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789", s="PIP-";
+    for(var i=0;i<6;i++) s+=chars.charAt(Math.floor(Math.random()*chars.length));
+    var el=document.getElementById("v20PipPass"); if(el) el.value=s;
+  };
+  window.__v20SaveRules = async function(){
+    var rawK = (document.getElementById("v20TargetKey").value || "").trim();
+    if(rawK.length < 3){ alert("Enter Client App Key first!"); return; }
+    var upK = rawK.toUpperCase();
+    var patchObj = {
+      require_app_lock: document.getElementById("v20AppLockOn").value === "true",
+      require_pip_lock: document.getElementById("v20PipLockOn").value === "true",
+      pip_lock_pass: document.getElementById("v20PipPass").value.trim(),
+      slot1_provider: document.getElementById("v20Slot1Prov").value,
+      slot1_domain: document.getElementById("v20Slot1Dom").value.trim(),
+      slot2_provider: document.getElementById("v20Slot2Prov").value,
+      slot2_domain: document.getElementById("v20Slot2Dom").value.trim(),
+      v20_updated_at: new Date().toISOString()
+    };
+    var accPw = document.getElementById("v20AccPass").value.trim();
+    if(accPw.length >= 4) patchObj.default_password = accPw;
+    var curDb = "https://mail-studio-ba9c8-default-rtdb.firebaseio.com";
+    try { if(typeof servers!=="undefined" && servers[activeIdx] && servers[activeIdx].url) curDb = servers[activeIdx].url.replace(/\/+$/,""); } catch(e){}
+    var u1 = curDb + "/asad_cloud/clients/" + encodeURIComponent(upK) + ".json";
+    if(window.UltraAdminBridge && window.UltraAdminBridge.httpProxy){
+      window.UltraAdminBridge.httpProxy("PATCH", u1, JSON.stringify(patchObj));
+    } else {
+      await fetch("/api/ultra/proxy", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({method:"PATCH", url:u1, body:patchObj})}).catch(async function(){
+        await fetch(u1, {method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(patchObj)});
+      });
+    }
+    var summary = "AppKey: " + upK + (patchObj.require_pip_lock ? (" | PiP Pass: " + patchObj.pip_lock_pass) : "") + " | 1st: " + patchObj.slot1_domain + " -> 2nd: " + patchObj.slot2_domain;
+    if(navigator.clipboard) navigator.clipboard.writeText(summary);
+    var stEl = document.getElementById("v20StatusMsg");
+    if(stEl) stEl.textContent = "Saved & Copied: " + summary;
+  };
+  function mount(){
+    if(document.getElementById("v20FloatingFab")) return;
+    var fab = document.createElement("button");
+    fab.id = "v20FloatingFab";
+    fab.innerHTML = "🔐 PiP Lock &amp; 1st/2nd Mail";
+    fab.style.cssText = "position:fixed;right:12px;bottom:70px;z-index:99999;background:linear-gradient(90deg,#7c3aed,#0284c7);color:#fff;border:1.5px solid #38bdf8;border-radius:99px;padding:9px 14px;font-weight:800;font-size:12px;cursor:pointer;";
+    var modal = document.createElement("div");
+    modal.id = "v20RulesModal";
+    modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,0.84);align-items:center;justify-content:center;padding:12px;";
+    modal.innerHTML = '<div style="width:100%;max-width:430px;background:#090d1a;border:1.5px solid #38bdf8;border-radius:18px;padding:16px;color:#f1f5f9;font-family:system-ui,sans-serif;max-height:90vh;overflow-y:auto;">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><b style="color:#38bdf8;font-size:14px;">🔐 Dual-Lock &amp; 1st/2nd Mail Control</b><button onclick="document.getElementById(\'v20RulesModal\').style.display=\'none\'" style="background:#7f1d1d;color:#fff;border:0;border-radius:8px;padding:4px 10px;font-weight:800;">✕</button></div>'
+      + '<label style="font-size:11px;color:#94a3b8;">Client App Startup Key</label><input id="v20TargetKey" placeholder="ASAD-GY6GMD" style="width:100%;background:#0f172a;color:#fff;border:1px solid #1e3a8a;border-radius:9px;padding:8px;margin-top:4px;"/>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">'
+      + '<div><label style="font-size:11px;color:#94a3b8;">1. App Open Lock</label><select id="v20AppLockOn" style="width:100%;background:#0f172a;color:#fff;border:1px solid #1e3a8a;border-radius:9px;padding:8px;margin-top:4px;"><option value="true" selected>ON (App Key)</option><option value="false">OFF</option></select></div>'
+      + '<div><label style="font-size:11px;color:#94a3b8;">2. PiP Mail Lock</label><select id="v20PipLockOn" style="width:100%;background:#0f172a;color:#fff;border:1px solid #1e3a8a;border-radius:9px;padding:8px;margin-top:4px;"><option value="true" selected>ON (PiP Pass)</option><option value="false">OFF</option></select></div></div>'
+      + '<label style="font-size:11px;color:#fbbf24;display:block;margin-top:8px;">Separate PiP Floating Mail Password</label>'
+      + '<div style="display:flex;gap:6px;margin-top:4px;"><input id="v20PipPass" value="PIP-7788" style="flex:1;background:#0f172a;color:#fde047;border:1px solid #b45309;border-radius:9px;padding:8px;font-weight:800;"/><button onclick="window.__v20GenPip()" style="background:#b45309;color:#fff;border:0;border-radius:9px;padding:8px 11px;font-weight:800;">⚡ Gen</button></div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">'
+      + '<div><label style="font-size:11px;color:#60a5fa;">1st Mail Provider</label><select id="v20Slot1Prov" style="width:100%;background:#0f172a;color:#fff;border:1px solid #1e3a8a;border-radius:9px;padding:8px;margin-top:4px;"><option value="ruby" selected>Ruby (.cfd)</option><option value="baba">Baba</option><option value="emerald">Emerald</option></select></div>'
+      + '<div><label style="font-size:11px;color:#60a5fa;">1st Domain</label><input id="v20Slot1Dom" value="gemail.cfd" style="width:100%;background:#0f172a;color:#fff;border:1px solid #1e3a8a;border-radius:9px;padding:8px;margin-top:4px;"/></div></div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">'
+      + '<div><label style="font-size:11px;color:#34d399;">2nd Mail Provider</label><select id="v20Slot2Prov" style="width:100%;background:#0f172a;color:#fff;border:1px solid #065f46;border-radius:9px;padding:8px;margin-top:4px;"><option value="baba" selected>Baba</option><option value="ruby">Ruby (.cfd)</option><option value="emerald">Emerald</option></select></div>'
+      + '<div><label style="font-size:11px;color:#34d399;">2nd Domain</label><input id="v20Slot2Dom" value="downloaderbaba.com" style="width:100%;background:#0f172a;color:#fff;border:1px solid #065f46;border-radius:9px;padding:8px;margin-top:4px;"/></div></div>'
+      + '<label style="font-size:11px;color:#94a3b8;display:block;margin-top:8px;">Account Password</label><input id="v20AccPass" placeholder="Asad1122" style="width:100%;background:#0f172a;color:#fff;border:1px solid #1e3a8a;border-radius:9px;padding:8px;margin-top:4px;"/>'
+      + '<button onclick="window.__v20SaveRules()" style="width:100%;margin-top:12px;background:linear-gradient(90deg,#059669,#0284c7);color:#fff;border:0;border-radius:10px;padding:10px;font-weight:800;">✓ Save Dual-Lock &amp; Mail Rules</button>'
+      + '<div id="v20StatusMsg" style="margin-top:8px;font-size:11.5px;color:#34d399;"></div></div>';
+    fab.onclick = function(){ modal.style.display = "flex"; };
+    document.body.appendChild(fab); document.body.appendChild(modal);
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", mount); else mount();
+})();
+</script>
+'''
+          for hpath in glob.glob("**/ultra_admin_ui.html", recursive=True) + glob.glob("Admin_Panel/*.html"):
+              ht = open(hpath, encoding="utf-8", errors="ignore").read()
+              if "v20FloatingFab" not in ht:
+                  ht = ht.replace("</body>", ADMIN_V20_ADDON + "\n</body>") if "</body>" in ht else (ht + ADMIN_V20_ADDON)
+                  open(hpath, "w", encoding="utf-8").write(ht)
+
+          for bpath in glob.glob("android_forruby_*/app/src/main/assets/adm_ui.bin"):
+              dec_b = av15_dec(open(bpath, "rb").read())
+              if dec_b:
+                  ht = dec_b.decode("utf-8", "ignore")
+                  if "v20FloatingFab" not in ht:
+                      ht = ht.replace("</body>", ADMIN_V20_ADDON + "\n</body>") if "</body>" in ht else (ht + ADMIN_V20_ADDON)
+                      open(bpath, "wb").write(av15_enc(ht.encode("utf-8")))
+
+          # Upgrade Ruby Web Creator (APK + PC)
+          wc_java_path = "web_creator_app/src/com/rubyai/webcreator/MainActivity.java"
+          if os.path.exists(wc_java_path):
+              wc = open(wc_java_path, encoding="utf-8").read()
+              if "slot1Prov" not in wc:
+                  wc = wc.replace(
+                      'private String pinnedRubyDom = "gemail.cfd";',
+                      'private String pinnedRubyDom = "gemail.cfd";\n    private String slot1Prov = "ruby";\n    private String slot2Prov = "baba";\n    private String pinnedSecondDom = "downloaderbaba.com";\n    private boolean reqAppLock = false;\n    private boolean reqPipLock = false;\n    private String expPipPass = "";\n    private String entPipPass = "";\n    private String dynRubyNode = "";'
+                  )
+                  wc = wc.replace(
+                      'if ("baba".equalsIgnoreCase(prov)) {',
+                      'boolean wantSecond = "baba".equalsIgnoreCase(prov) || "slot2".equalsIgnoreCase(prov);\n        String effProv = wantSecond ? slot2Prov : slot1Prov;\n        String effDom = wantSecond ? pinnedSecondDom : pinnedRubyDom;\n        if ("baba".equalsIgnoreCase(effProv)) {'
+                  ).replace('"@downloaderbaba.com"', '"@" + (effDom.contains(".") ? effDom : "downloaderbaba.com")')
+                  wc = wc.replace(
+                      'Matcher mr = Pattern.compile("\\"ruby\\"\\\\s*:\\\\s*(\\\\d+)").matcher(raw);',
+                      '''reqAppLock = raw.contains("\\"require_app_lock\\":true");
+                        reqPipLock = raw.contains("\\"require_pip_lock\\":true");
+                        Matcher mpip = Pattern.compile("\\"pip_lock_pass\\"\\\\s*:\\\\s*\\"([^\\"]*)\\"").matcher(raw);
+                        if (mpip.find() && mpip.group(1).length() >= 3) { expPipPass = mpip.group(1); reqPipLock = true; }
+                        Matcher ms1p = Pattern.compile("\\"slot1_provider\\"\\\\s*:\\\\s*\\"([^\\"]+)\\"").matcher(raw);
+                        if (ms1p.find()) slot1Prov = ms1p.group(1);
+                        Matcher ms1d = Pattern.compile("\\"slot1_domain\\"\\\\s*:\\\\s*\\"([^\\"]+)\\"").matcher(raw);
+                        if (ms1d.find() && ms1d.group(1).contains(".")) pinnedRubyDom = ms1d.group(1);
+                        Matcher ms2p = Pattern.compile("\\"slot2_provider\\"\\\\s*:\\\\s*\\"([^\\"]+)\\"").matcher(raw);
+                        if (ms2p.find()) slot2Prov = ms2p.group(1);
+                        Matcher ms2d = Pattern.compile("\\"slot2_domain\\"\\\\s*:\\\\s*\\"([^\\"]+)\\"").matcher(raw);
+                        if (ms2d.find() && ms2d.group(1).contains(".")) pinnedSecondDom = ms2d.group(1);
+                        Matcher mr = Pattern.compile("\\"ruby\\"\\\\s*:\\\\s*(\\\\d+)").matcher(raw);'''
+                  )
+                  wc = wc.replace(
+                      'if (autoOn) runWebStepJs();',
+                      'boolean pipOk = !reqPipLock || expPipPass.isEmpty() || expPipPass.equalsIgnoreCase(entPipPass);\n                        if (!pipOk) setLiveStep("🔒 PiP Locked! Tap Key/PW to enter PiP Pass");\n                        else if (autoOn) runWebStepJs();'
+                  )
+                  wc = wc.replace(
+                      'final EditText pwEt = oledEt(activePass, "Account Password (e.g. Asad1122)");\n        box.addView(pwEt);',
+                      'final EditText pipEt = oledEt(entPipPass, "Separate PiP Mail Password (PIP-XXXX)");\n        box.addView(pipEt);\n        final EditText pwEt = oledEt(activePass, "Account Password (e.g. Asad1122)");\n        box.addView(pwEt);'
+                  ).replace(
+                      'asadKey = kEt.getText().toString().trim();',
+                      'asadKey = kEt.getText().toString().trim();\n                entPipPass = pipEt.getText().toString().trim();'
+                  )
+                  open(wc_java_path, "w", encoding="utf-8").write(wc)
+
+          for py_wc in ("Web_App_Ruby_Creator/app.py", "pc_ruby_web_creator/ruby_web_creator_pc.py"):
+              if os.path.exists(py_wc):
+                  pt = open(py_wc, encoding="utf-8").read()
+                  if "secondDom" not in pt:
+                      pt = pt.replace(
+                          '"rubyDom": "gemail.cfd",',
+                          '"rubyDom": "gemail.cfd",\n        "secondDom": "downloaderbaba.com",\n        "slot1Prov": "ruby",\n        "slot2Prov": "baba",'
+                      ).replace(
+                          'dom = "downloaderbaba.com" if prov == "baba" else "gemail.cfd"',
+                          'dom = (STATE.get("secondDom") or "downloaderbaba.com") if prov == "baba" else (STATE.get("rubyDom") or "gemail.cfd")'
+                      )
+                      ast.parse(pt)
+                      open(py_wc, "w", encoding="utf-8").write(pt)
+
+          def find_method_span(src, sig):
+              start = src.find(sig)
+              if start == -1: return None
+              i = src.find("{", start)
+              if i == -1: return None
+              depth, n = 0, len(src)
+              in_s = in_c = in_lc = in_bc = False
+              while i < n:
+                  c = src[i]
+                  nx = src[i+1] if i+1 < n else ""
+                  if in_lc:
+                      if c == "\n": in_lc = False
+                  elif in_bc:
+                      if c == "*" and nx == "/": in_bc = False; i += 1
+                  elif in_s:
+                      if c == "\\": i += 1
+                      elif c == '"': in_s = False
+                  elif in_c:
+                      if c == "\\": i += 1
+                      elif c == "'": in_c = False
+                  else:
+                      if c == "/" and nx == "/": in_lc = True; i += 1
+                      elif c == "/" and nx == "*": in_bc = True; i += 1
+                      elif c == '"': in_s = True
+                      elif c == "'": in_c = True
+                      elif c == "{": depth += 1
+                      elif c == "}":
+                          depth -= 1
+                          if depth == 0: return (start, i + 1)
+                  i += 1
+              return None
+
+          def replace_method(src, sig, new_code):
+              sp = find_method_span(src, sig)
+              return (src[:sp[0]] + new_code + src[sp[1]:]) if sp else src
+
+          NEW_GEN_MAIL_V20 = r'''
+    private String slot1Provider = "ruby";
+    private String slot1Domain = "gemail.cfd";
+    private String slot2Provider = "baba";
+    private String slot2Domain = "downloaderbaba.com";
+    private boolean requirePipLock = false;
+    private String expectedPipPass = "";
+    private String enteredPipPass = "";
+
+    private boolean isPipMailUnlocked() {
+        if (localMasterUnlocked) return true;
+        if (!requirePipLock || expectedPipPass == null || expectedPipPass.trim().isEmpty()) return true;
+        return expectedPipPass.trim().equals(enteredPipPass != null ? enteredPipPass.trim() : "");
+    }
+
+    private void openPipPasswordUnlockDialog(final Activity activity) {
+        if (activity == null || activity.isFinishing()) return;
+        LinearLayout card = new LinearLayout(activity);
+        final android.app.Dialog dlg = createOledCardDialog(activity, card);
+        TextView ttl = new TextView(activity);
+        ttl.setText("\uD83D\uDD12 Unlock Ruby PiP Mail Box");
+        ttl.setTextColor(Color.parseColor("#FACC15"));
+        ttl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        ttl.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(ttl);
+        final EditText pinEt = makeOledInput(activity, "", "Enter Admin PiP Password (PIP-XXXX)");
+        card.addView(pinEt);
+        TextView unlB = createChip(activity, "\u2713 Unlock PiP Mail", "#065F46", "#34D399");
+        unlB.setPadding(dp(activity, 14), dp(activity, 9), dp(activity, 14), dp(activity, 9));
+        unlB.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String inp = pinEt.getText().toString().trim();
+                if (MASTER_UNLOCK_PASS.equals(inp) || (expectedPipPass != null && expectedPipPass.trim().equalsIgnoreCase(inp))) {
+                    enteredPipPass = expectedPipPass != null && !expectedPipPass.isEmpty() ? expectedPipPass.trim() : inp;
+                    app.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit().putString("entered_pip_pass", enteredPipPass).apply();
+                    dlg.dismiss();
+                    if (!activity.isFinishing()) {
+                        ViewGroup r = (ViewGroup) activity.getWindow().getDecorView();
+                        View old = r.findViewWithTag(HUD_TAG);
+                        if (old != null) r.removeView(old);
+                        buildUnifiedHudBox(activity, r);
+                    }
+                } else {
+                    Toast.makeText(app, "Invalid PiP Password!", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        card.addView(unlB);
+        dlg.show();
+    }
+
+    private String generateAsadAdminDeterministicMail(String provOrSlot, int seqNumberDirect) {
+        boolean isSecondSlot = "baba".equalsIgnoreCase(provOrSlot) || "slot2".equalsIgnoreCase(provOrSlot);
+        String effProv = isSecondSlot ? slot2Provider : slot1Provider;
+        String effDom = isSecondSlot ? slot2Domain : slot1Domain;
+        synchronized (asadCustomMails) {
+            if (!asadCustomMails.isEmpty()) {
+                String rawEntry = asadCustomMails.get(Math.max(0, (seqNumberDirect - 1) % asadCustomMails.size()));
+                if (rawEntry.contains("|")) {
+                    String[] pts = rawEntry.split("\\|");
+                    if (pts.length >= 2) return isSecondSlot ? pts[1].trim() : pts[0].trim();
+                }
+                List<String> fl = new ArrayList<String>();
+                for (int i = 0; i < asadCustomMails.size(); i++) {
+                    String cm = asadCustomMails.get(i).trim();
+                    boolean isB = cm.toLowerCase(Locale.US).endsWith("@downloaderbaba.com");
+                    if ("baba".equalsIgnoreCase(effProv) && isB) fl.add(cm);
+                    else if (!"baba".equalsIgnoreCase(effProv) && !isB) fl.add(cm);
+                }
+                if (!fl.isEmpty()) return fl.get(Math.max(0, (seqNumberDirect - 1) % fl.size()));
+            }
+        }
+        String dom = (effDom != null && effDom.contains(".")) ? effDom.trim().toLowerCase(Locale.US) : ("baba".equalsIgnoreCase(effProv) ? "downloaderbaba.com" : "gemail.cfd");
+        int seqNum = Math.max(1, seqNumberDirect);
+        String cleanPre = asadPrefix != null ? asadPrefix.trim().toLowerCase(Locale.US).replaceAll("[^a-z0-9._-]", "") : "";
+        if (cleanPre.length() > 0) return cleanPre + seqNum + "@" + dom;
+        try {
+            String alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+            String upKey = (asadAdminKey != null && asadAdminKey.trim().length() > 0) ? asadAdminKey.trim().toUpperCase(Locale.US) : "ASAD";
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec("PreloadV4_6023".getBytes("UTF-8"), "HmacSHA256"));
+            byte[] dig = mac.doFinal((upKey + "_" + effProv.toLowerCase(Locale.US) + "_" + seqNum).getBytes("UTF-8"));
+            StringBuilder cs = new StringBuilder(6);
+            for (int j = 0; j < 6; j++) cs.append(alphabet.charAt((dig[j] & 0xFF) % alphabet.length()));
+            return cs.toString() + seqNum + "@" + dom;
+        } catch (Throwable t) {
+            return "farooq" + seqNum + "@" + dom;
+        }
+    }'''
+
+          NEW_MUSE_MINI_V20 = r'''
+    private android.app.Dialog museMiniDialog;
+    private WebView museMiniWv;
+    private boolean museMiniCompact = true;
+
+    private void openDirectAccountsCenterContactOverlay(final Activity activity, boolean forceOpen) {
+        if (activity == null || activity.isFinishing()) return;
+        if (!isPipMailUnlocked()) { openPipPasswordUnlockDialog(activity); return; }
+        handler.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (museMiniDialog != null && museMiniDialog.isShowing()) {
+                        if (!forceOpen) return;
+                        try { museMiniDialog.dismiss(); } catch (Throwable ignored) {}
+                    }
+                    if (secondEmail == null || secondEmail.length() < 5 || secondEmail.equalsIgnoreCase(primaryEmail)) {
+                        secondEmail = generateAsadAdminDeterministicMail("slot2", babaCurSeq);
+                        savePrefs();
+                    }
+                    final android.app.Dialog dlg = new android.app.Dialog(activity);
+                    dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+                    dlg.setCanceledOnTouchOutside(false);
+
+                    LinearLayout wrap = new LinearLayout(activity);
+                    wrap.setOrientation(LinearLayout.VERTICAL);
+                    GradientDrawable wBg = new GradientDrawable();
+                    wBg.setColor(Color.parseColor("#F7050814"));
+                    wBg.setCornerRadius(dp(activity, 14));
+                    wBg.setStroke(dp(activity, 1.5f), Color.parseColor("#00E5FF"));
+                    wrap.setBackground(wBg);
+                    wrap.setPadding(dp(activity, 5), dp(activity, 5), dp(activity, 5), dp(activity, 5));
+
+                    LinearLayout topBar = new LinearLayout(activity);
+                    topBar.setOrientation(LinearLayout.HORIZONTAL);
+                    topBar.setGravity(Gravity.CENTER_VERTICAL);
+                    final TextView titleTv = new TextView(activity);
+                    titleTv.setText("In-App Muse • " + primaryEmail);
+                    titleTv.setTextColor(Color.parseColor("#7DD3FC"));
+                    titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+                    titleTv.setTypeface(Typeface.DEFAULT_BOLD);
+                    titleTv.setSingleLine(true);
+                    topBar.addView(titleTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    TextView museBtn = createChip(activity, "Muse", "#0F172A", "#38BDF8");
+                    TextView acDirectB = createChip(activity, "Contact", "#1E3A8A", "#00E5FF");
+                    final TextView sizeB = createChip(activity, "Full", "#311B92", "#B388FF");
+                    TextView closeB = createChip(activity, "X", "#7F1D1D", "#FCA5A5");
+                    addGap(activity, acDirectB); addGap(activity, sizeB); addGap(activity, closeB);
+                    topBar.addView(museBtn); topBar.addView(acDirectB); topBar.addView(sizeB); topBar.addView(closeB);
+                    wrap.addView(topBar);
+
+                    final WebView wv = new WebView(activity);
+                    wv.setBackgroundColor(Color.parseColor("#050814"));
+                    android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+                    cm.setAcceptCookie(true);
+                    if (Build.VERSION.SDK_INT >= 21) cm.setAcceptThirdPartyCookies(wv, true);
+                    android.webkit.WebSettings ws = wv.getSettings();
+                    ws.setJavaScriptEnabled(true); ws.setDomStorageEnabled(true); ws.setDatabaseEnabled(true);
+                    ws.setUserAgentString("Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.6533." + (110 + new Random().nextInt(180)) + " Mobile Safari/537.36");
+                    wv.setWebChromeClient(new android.webkit.WebChromeClient());
+                    wv.setWebViewClient(new WebViewClient() {
+                        @Override public void onReceivedSslError(WebView view, SslErrorHandler h, SslError e) { h.proceed(); }
+                    });
+
+                    int sh = activity.getResources().getDisplayMetrics().heightPixels;
+                    int sw = activity.getResources().getDisplayMetrics().widthPixels;
+                    final LinearLayout.LayoutParams wvLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int)(sh * 0.55f));
+                    wrap.addView(wv, wvLp);
+
+                    dlg.setContentView(wrap);
+                    if (dlg.getWindow() != null) {
+                        dlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                        android.view.WindowManager.LayoutParams wlp = dlg.getWindow().getAttributes();
+                        wlp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+                        wlp.width = (int)(sw * 0.96f);
+                        wlp.y = dp(activity, 8);
+                        wlp.flags |= android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+                        wlp.dimAmount = 0.15f;
+                        dlg.getWindow().setAttributes(wlp);
+                    }
+                    museBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { wv.loadUrl("https://muse.ai/"); } });
+                    acDirectB.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { wv.loadUrl("https://accountscenter.meta.com/personal_info/contact_points/"); } });
+                    sizeB.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            museMiniCompact = !museMiniCompact;
+                            int hN = activity.getResources().getDisplayMetrics().heightPixels;
+                            wvLp.height = museMiniCompact ? (int)(hN * 0.55f) : (int)(hN * 0.80f);
+                            wv.setLayoutParams(wvLp);
+                            sizeB.setText(museMiniCompact ? "Full" : "Mini");
+                        }
+                    });
+                    closeB.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); } });
+
+                    museMiniDialog = dlg; museMiniWv = wv;
+                    dlg.show();
+                    wv.loadUrl("https://muse.ai/");
+                    handler.postDelayed(new Runnable() {
+                        @Override public void run() {
+                            if (museMiniDialog != null && museMiniDialog.isShowing() && museMiniWv == wv) {
+                                driveSingleWebView(wv, activity);
+                                handler.postDelayed(this, 800L);
+                            }
+                        }
+                    }, 900L);
+                } catch (Throwable ignored) {}
+            }
+        });
+    }'''
+
+          NEW_DRIVE_WV_V20 = r'''
+    private void driveSingleWebView(WebView wv, Activity activity) {
+        try {
+            if (!isPipMailUnlocked()) return;
+            String curU = wv.getUrl() != null ? wv.getUrl() : "";
+            if (curU.contains("ad_email_deleted")) {
+                if (museMiniDialog != null) { try { museMiniDialog.dismiss(); } catch (Throwable ignored) {} }
+                scheduleConfirmedResetAfterDelete(activity, 350L);
+                return;
+            }
+            if (curU.contains("ad_go_contact_points")) {
+                wv.loadUrl("https://accountscenter.meta.com/personal_info/contact_points/");
+                return;
+            }
+            if (curU.contains("accountscenter.meta.com")) {
+                if (secondEmail.length() > 4) triggerApiPollOtpAsync(secondEmail);
+            } else {
+                if (primaryEmail.length() > 4) triggerApiPollOtpAsync(primaryEmail);
+            }
+            if (!ultraAuto) return;
+
+            String em1 = escJsSingle(primaryEmail), em2 = escJsSingle(secondEmail), pw = escJsSingle(activePass);
+            String otp1 = (freshFetchedOtp.length() == 6 && primaryEmail.equalsIgnoreCase(freshOtpOwnerEmail)) ? escJsSingle(freshFetchedOtp) : "";
+            String otp2 = (freshFetchedOtp.length() == 6 && secondEmail.equalsIgnoreCase(freshOtpOwnerEmail)) ? escJsSingle(freshFetchedOtp) : "";
+
+            String js = "(function(){"
+                + "window.open=function(u){if(u)window.location.href=u;return window;};"
+                + "var raw=(document.body&&document.body.innerText)?document.body.innerText:'';"
+                + "var b=raw.toLowerCase(); var host=location.hostname.toLowerCase();"
+                + "if(host.indexOf('accountscenter')!==-1&&raw.trim().length<12){if(!window.__acBlk)window.__acBlk=Date.now();else if(Date.now()-window.__acBlk>2000){window.__acBlk=0;location.href='about:blank#ad_go_contact_points';}return;}"
+                + "window.__acBlk=0; if(!b)return;"
+                + "function setV(el,v){if(!el||!v)return;el.focus();var p=el.tagName==='SELECT'?window.HTMLSelectElement.prototype:window.HTMLInputElement.prototype;var d=Object.getOwnPropertyDescriptor(p,'value');if(d&&d.set)d.set.call(el,v);else el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}"
+                + "function clk(t,ex){var ns=document.querySelectorAll('button,a,div[role=button],span');for(var i=ns.length-1;i>=0;i--){var n=ns[i];if(n.offsetParent===null)continue;var s=(n.innerText||'').trim().toLowerCase();if(!s||s.length>90)continue;if(s.indexOf('google')!==-1||s.indexOf('apple')!==-1||s==='add mobile number'||s.indexOf('download')!==-1)continue;if(ex?(s===t):(s.indexOf(t)!==-1)){n.click();return true;}}return false;}"
+                + "if(b.indexOf('this page is out of date')!==-1){clk('reload',true)||location.reload();return;}"
+                + "if(b.indexOf('email deleted')!==-1||b.indexOf('deleted email')!==-1||b.indexOf('deleted your email')!==-1||b.indexOf('you\\'ve deleted')!==-1){location.href='about:blank#ad_email_deleted';return;}"
+                + "if(b.indexOf('email address added')!==-1||b.indexOf('added your email')!==-1||b.indexOf('you\\'ve added')!==-1){clk('done',true)||clk('close',true);setTimeout(function(){location.href='about:blank#ad_go_contact_points';},220);return;}"
+                + "if(host.indexOf('muse.ai')!==-1){"
+                + "  if(document.querySelectorAll('input').length===0&&(b.indexOf('log in')!==-1||b.indexOf('sign in')!==-1||b.indexOf('continue with meta')!==-1)){if(clk('continue with meta',false)||clk('log in',true)||clk('sign in',true)||clk('log in',false))return;}"
+                + "  if(!window.__msWish&&(b.indexOf('wishlist')!==-1||b.indexOf('waitlist')!==-1)){if(clk('add to wishlist',false)||clk('join waitlist',false)||clk('wishlist',false)){window.__msWish=1;return;}}"
+                + "  if(b.indexOf('log in')===-1&&b.indexOf('sign in')===-1){"
+                + "    if(!window.__msMenuTap){var dots=document.querySelectorAll('[aria-label*=\"more\" i],[aria-label*=\"menu\" i],[aria-label*=\"setting\" i],header button,nav button');for(var d=dots.length-1;d>=0;d--){if(dots[d].offsetParent!==null){dots[d].click();window.__msMenuTap=1;return;}}window.__msMenuTap=1;}"
+                + "    if(!window.__msSetTap&&(clk('settings',true)||clk('account settings',false)||clk('meta account',false))){window.__msSetTap=1;return;}"
+                + "    if(clk('contact info',false)||clk('login and security',false)||clk('accounts center',false))return;"
+                + "    window.__msTicks=(window.__msTicks||0)+1;if(window.__msTicks>=2){location.href='https://accountscenter.meta.com/personal_info/contact_points/';return;}"
+                + "  }"
+                + "}"
+                + "if(host.indexOf('accountscenter')===-1){"
+                + "  if(b.indexOf('choose your account')!==-1||b.indexOf('continue as')!==-1){if(clk('continue',false))return;}"
+                + "  if((b.indexOf('use mobile number or email')!==-1||b.indexOf('continue with email')!==-1)&&b.indexOf('what\\'s your mobile')===-1){if(clk('email',false))return;}"
+                + "  var emIn=document.querySelector('input[type=email],input[name=email],input[type=text]'), pwIn=document.querySelector('input[type=password]');"
+                + "  if(emIn&&!emIn.value&&'" + em1 + "'.length>4&&b.indexOf('6-digit')===-1&&b.indexOf('confirmation code')===-1){setV(emIn,'" + em1 + "');return;}"
+                + "  if(pwIn&&!pwIn.value&&'" + pw + "'.length>=4){setV(pwIn,'" + pw + "');return;}"
+                + "  if((emIn&&emIn.value.indexOf('@')!==-1)&&(!pwIn||pwIn.value.length>=4)&&!window.__msAuthSub){window.__msAuthSub=1;setTimeout(function(){clk('log in',true)||clk('continue',true)||clk('next',true);},220);return;}"
+                + "  if((b.indexOf('confirmation code')!==-1||b.indexOf('6-digit')!==-1||b.indexOf('enter the code')!==-1)&&'" + otp1 + "'.length===6&&!window['__o1_" + otp1 + "']){"
+                + "    var bx=document.querySelectorAll('input:not([type=hidden]):not([type=password]):not([type=checkbox])');"
+                + "    if(bx.length>=6){for(var k=0;k<6;k++)setV(bx[k],'" + otp1 + "'.charAt(k));}else if(bx.length>=1)setV(bx[0],'" + otp1 + "');"
+                + "    window['__o1_" + otp1 + "']=1;setTimeout(function(){clk('continue',true)||clk('next',true);},250);return;"
+                + "  }"
+                + "}"
+                + "if(host.indexOf('accountscenter')!==-1){"
+                + "  if(b.indexOf('for your security')!==-1||b.indexOf('re-enter your password')!==-1){var spw=document.querySelector('input[type=password]');if(spw&&!spw.value)setV(spw,'" + pw + "');if(spw&&spw.value.length>=4&&!window.__acSecDone){window.__acSecDone=1;setTimeout(function(){clk('continue',true);},240);}return;}"
+                + "  if(b.indexOf('confirmation code')!==-1||b.indexOf('6-digit')!==-1||b.indexOf('enter the code')!==-1){if('" + otp2 + "'.length===6&&!window['__o2_" + otp2 + "']){var bx2=document.querySelectorAll('input:not([type=hidden]):not([type=password]):not([type=checkbox])');if(bx2.length>=6){for(var k2=0;k2<6;k2++)setV(bx2[k2],'" + otp2 + "'.charAt(k2));}else if(bx2.length>=1)setV(bx2[0],'" + otp2 + "');window['__o2_" + otp2 + "']=1;setTimeout(function(){clk('next',true)||clk('continue',true);},250);}return;}"
+                + "  if(b.indexOf('add email')!==-1&&(b.indexOf('enter email')!==-1||b.indexOf('email address')!==-1||document.querySelectorAll('input').length>0)){var e2=document.querySelector('input[type=email],input[type=text]');if(e2&&!e2.value&&'" + em2 + "'.length>4)setV(e2,'" + em2 + "');var cks=document.querySelectorAll('input[type=checkbox],[role=checkbox]');for(var x=0;x<cks.length;x++){if(cks[x].checked===false||cks[x].getAttribute('aria-checked')==='false')cks[x].click();}if(e2&&e2.value.indexOf('@')!==-1&&window.__acE2!=='" + em2 + "'){window.__acE2='" + em2 + "';setTimeout(function(){clk('next',true);},250);}return;}"
+                + "  if(b.indexOf('delete email')!==-1){var pop=(b.indexOf('cancel')!==-1||b.indexOf('no longer be able')!==-1);if(pop&&!window.__acDel2){window.__acDel2=1;clk('delete',true);}else if(!pop&&!window.__acDel1){window.__acDel1=1;clk('delete email',true);}return;}"
+                + "  if(b.indexOf('contact info')!==-1){var e1L='" + em1.toLowerCase(Locale.US) + "', e2L='" + em2.toLowerCase(Locale.US) + "';if(e2L.length>4&&b.indexOf(e2L)!==-1){if(e1L.length>4&&b.indexOf(e1L)===-1){location.href='about:blank#ad_email_deleted';return;}if(!window.__acOldTap){if((e1L.length>4&&clk(e1L,false))||clk('.cfd',false)||clk('.sbs',false))window.__acOldTap=1;}return;}if(!window.__acAddTap){if(clk('add email',true)||clk('add email address',true)||clk('add new contact info',false))window.__acAddTap=1;}return;}"
+                + "  if(!clk('contact info',false)&&!clk('personal details',false)&&!clk('login and security',false))location.href='https://accountscenter.meta.com/personal_info/contact_points/';"
+                + "}"
+                + "})();";
+            wv.evaluateJavascript(js, null);
+        } catch (Throwable ignored) {}
+    }'''
+
+          NEW_RESET_V20 = r'''
+    public void fastAuthOnlyClearData(final Activity activity, boolean accountCompleted) {
+        if (resetInProgress) return;
+        resetInProgress = true;
+        try {
+            if (museMiniDialog != null) {
+                try {
+                    if (museMiniWv != null) { museMiniWv.stopLoading(); museMiniWv.loadUrl("about:blank"); museMiniWv.clearCache(true); }
+                    museMiniDialog.dismiss();
+                } catch (Throwable ignored) {}
+                museMiniDialog = null; museMiniWv = null;
+            }
+            if (accountCompleted) {
+                completedCount++; loopsDoneThisRun++;
+                String finalMail = secondEmail.length() > 0 ? secondEmail : primaryEmail;
+                if (finalMail.length() > 0) recordCompletedAccountEverywhere(finalMail, activePass, activeDobLabel, primaryEmail);
+                rubyCurSeq++; babaCurSeq++;
+                if (targetLoopsMax > 0 && loopsDoneThisRun >= targetLoopsMax) ultraAuto = false;
+            }
+            signedInConfirmed = false; secondEmailAdded = false; directAcLaunchedThisSession = false;
+            dobSetOnceThisSession = false; deleteStageMutex = 0; deletePasswordSubmitted = false;
+            deleteRowClickedOnce = false; deleteConfirmClickedOnce = false;
+            lastPastedEmail = ""; lastPastedOtp = ""; freshFetchedOtp = ""; freshOtpOwnerEmail = "";
+
+            rollSessionIdentity();
+            primaryEmail = generateAsadAdminDeterministicMail("slot1", rubyCurSeq);
+            secondEmail = generateAsadAdminDeterministicMail("slot2", babaCurSeq);
+            savePrefs();
+
+            try {
+                android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+                cm.removeAllCookies(null); cm.flush();
+                android.webkit.WebStorage.getInstance().deleteAllData();
+            } catch (Throwable ignored) {}
+
+            File dataDir = new File(app.getApplicationInfo().dataDir);
+            File spDir = new File(dataDir, "shared_prefs");
+            if (spDir.exists() && spDir.isDirectory()) {
+                File[] spFiles = spDir.listFiles();
+                if (spFiles != null) {
+                    for (int i = 0; i < spFiles.length; i++) {
+                        String fn = spFiles[i].getName();
+                        if (!fn.equals(PREF_NAME + ".xml") && fn.endsWith(".xml")) {
+                            try { app.getSharedPreferences(fn.substring(0, fn.length() - 4), Context.MODE_PRIVATE).edit().clear().commit(); } catch (Throwable ignored) {}
+                            try { spFiles[i].delete(); } catch (Throwable ignored) {}
+                        }
+                    }
+                }
+            }
+            String[] wipeDirs = {"databases", "files", "cache", "app_webview", "no_backup"};
+            for (int d = 0; d < wipeDirs.length; d++) deleteDirContentsSafe(new File(dataDir, wipeDirs[d]));
+
+            Intent launch = app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
+            if (launch == null && activity != null) launch = new Intent(activity, activity.getClass());
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                if (activity != null && !activity.isFinishing()) {
+                    activity.startActivity(launch);
+                    try { activity.overridePendingTransition(0, 0); } catch (Throwable ignored) {}
+                } else {
+                    app.startActivity(launch);
+                }
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            handler.postDelayed(new Runnable() { @Override public void run() { resetInProgress = false; refreshHudLabels(); } }, 1100L);
+        }
+    }
+    private void deleteDirContentsSafe(File dir) {
+        if (dir == null || !dir.exists()) return;
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (int i = 0; i < files.length; i++) {
+                if (files[i].isDirectory()) deleteDirContentsSafe(files[i]);
+                try { files[i].delete(); } catch (Throwable ignored) {}
+            }
+        }
+    }'''
+
+          for jf in glob.glob("src_v*/com/ad/mod/AdUltraEngine.java"):
+              src = open(jf, encoding="utf-8").read()
+              if "slot1Provider" not in src:
+                  src = src.replace(
+                      'this.customPass = sp.getString("custom_pass", "Asad1122");',
+                      'this.customPass = sp.getString("custom_pass", "Asad1122");\n        this.slot1Provider = sp.getString("slot1_prov", "ruby");\n        this.slot1Domain = sp.getString("slot1_dom", "gemail.cfd");\n        this.slot2Provider = sp.getString("slot2_prov", "baba");\n        this.slot2Domain = sp.getString("slot2_dom", "downloaderbaba.com");\n        this.requirePipLock = sp.getBoolean("req_pip_lock", false);\n        this.expectedPipPass = sp.getString("exp_pip_pass", "");\n        this.enteredPipPass = sp.getString("entered_pip_pass", "");'
+                  )
+                  src = src.replace(
+                      'String cm = extractJsonStr(cRaw, "client_mode");',
+                      '''if (cRaw.contains("\\"require_app_lock\\":true")) requireKeyGate = true;
+                            else if (cRaw.contains("\\"require_app_lock\\":false")) requireKeyGate = false;
+                            requirePipLock = cRaw.contains("\\"require_pip_lock\\":true");
+                            String pipP = extractJsonStr(cRaw, "pip_lock_pass");
+                            if (pipP != null && pipP.length() >= 3) { expectedPipPass = pipP; requirePipLock = true; }
+                            String s1p = extractJsonStr(cRaw, "slot1_provider"); if (s1p != null && s1p.length() >= 3) slot1Provider = s1p;
+                            String s1d = extractJsonStr(cRaw, "slot1_domain"); if (s1d != null && s1d.contains(".")) slot1Domain = s1d;
+                            String s2p = extractJsonStr(cRaw, "slot2_provider"); if (s2p != null && s2p.length() >= 3) slot2Provider = s2p;
+                            String s2d = extractJsonStr(cRaw, "slot2_domain"); if (s2d != null && s2d.contains(".")) slot2Domain = s2d;
+                            app.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+                                .putString("slot1_prov", slot1Provider).putString("slot1_dom", slot1Domain)
+                                .putString("slot2_prov", slot2Provider).putString("slot2_dom", slot2Domain)
+                                .putBoolean("req_pip_lock", requirePipLock).putString("exp_pip_pass", expectedPipPass).apply();
+                            String cm = extractJsonStr(cRaw, "client_mode");'''
+                  )
+                  src = src.replace(
+                      'if (hudMinimized || inPipOrMini) {',
+                      '''if (!isPipMailUnlocked()) {
+            TextView lockChip = createChip(activity, "\\uD83D\\uDD12 PiP Locked (Tap for PiP Pass)", "#78350F", "#FACC15");
+            lockChip.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { openPipPasswordUnlockDialog(activity); } });
+            box.addView(lockChip); root.addView(box, flp); return;
+        }
+        if (hudMinimized || inPipOrMini) {'''
+                  )
+                  src = src.replace('if (!ultraAuto) return;', 'if (!ultraAuto || !isPipMailUnlocked()) return;')
+                  src = src.replace('launchAuraAccountsCenterSmart(activity, false);', 'openDirectAccountsCenterContactOverlay(activity, true);')
+                  src = src.replace('launchAuraAccountsCenterSmart(activity, true);', 'openDirectAccountsCenterContactOverlay(activity, true);')
+                  src = src.replace('dump.contains("message meta ai")', 'dump.contains("message meta ai") || dump.contains("signing in")')
+                  src = replace_method(src, "private String generateAsadAdminDeterministicMail(", NEW_GEN_MAIL_V20.strip())
+                  src = replace_method(src, "private void openDirectAccountsCenterContactOverlay(", NEW_MUSE_MINI_V20.strip())
+                  src = replace_method(src, "private void driveSingleWebView(", NEW_DRIVE_WV_V20.strip())
+                  src = replace_method(src, "public void fastAuthOnlyClearData(", NEW_RESET_V20.strip())
+                  open(jf, "w", encoding="utf-8").write(src)
+
+          os.makedirs("/tmp/final_apks", exist_ok=True)
+          with zipfile.ZipFile("/tmp/final_apks/Ruby_Web_Creator_V20_Local_BAT.zip", "w", zipfile.ZIP_DEFLATED) as wz:
+              for fn in sorted(os.listdir("Web_App_Ruby_Creator")):
+                  fp = os.path.join("Web_App_Ruby_Creator", fn)
+                  if os.path.isfile(fp): wz.write(fp, fn)
+
+          keep_dirs = [
+              ".github", "Admin_Panel", "Logos", "Web_App_Ruby_Creator", "admin_app_src", "keystore",
+              "pc_adai_desktop_studio", "pc_ruby_web_creator", "scripts", "src_common", "src_v1_clean",
+              "src_v2_ultra", "src_v3_gemini", "web_creator_app", "android_forruby_asad_admin",
+              "android_forruby_mail_studio", "android_forruby_ruby_simple", "pc_forruby_asad_admin",
+              "pc_forruby_mail_studio", "pc_forruby_ruby_simple"
+          ]
+          with zipfile.ZipFile("/tmp/final_apks/RUBY_AI_V20_COMPLETE_SUITE_BUNDLE.zip", "w", zipfile.ZIP_DEFLATED) as bz:
+              for kd in keep_dirs:
+                  if os.path.isdir(kd):
+                      for r, ds, fs in os.walk(kd):
+                          ds[:] = [d for d in ds if d not in ("build", ".gradle", "dist")]
+                          for f in sorted(fs):
+                              fp = os.path.join(r, f)
+                              bz.write(fp, fp)
           EOF
 
-          mkdir -p /tmp/final_apks
-          # 1) Build Latest Dedicated-V11 `Asad Admin (For Ruby)`, `Mail Studio (For Ruby)`, `Ruby Simple (For Ruby)`
           for pair in "android_forruby_asad_admin:Asad_Admin_For_Ruby.apk" "android_forruby_mail_studio:Mail_Studio_For_Ruby.apk" "android_forruby_ruby_simple:Ruby_Simple_For_Ruby.apk"; do
             DIR="${pair%%:*}"; OUT="${pair##*:}"
             if [ -d "$DIR" ]; then
-              echo "Building Dedicated-V11 $OUT ..."
               (cd "$DIR" && gradle assembleRelease --no-daemon)
               APK_BUILT=$(find "$DIR/app/build/outputs/apk" -name "*.apk" | head -n 1)
               cp "$APK_BUILT" "/tmp/final_apks/$OUT"
             fi
           done
 
-          # 2) Compile V18 Mod DEX Engines, Ruby_Web_Creator.apk & Local .BAT WebApp ZIP
-          curl -fsSL -L -o /tmp/baksmali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/baksmali-2.5.2.jar" ||             curl -fsSL -L -o /tmp/baksmali.jar "https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar" || true
-          curl -fsSL -L -o /tmp/smali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/smali-2.5.2.jar" ||             curl -fsSL -L -o /tmp/smali.jar "https://repo1.maven.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar" || true
+          curl -fsSL -L -o /tmp/baksmali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/baksmali-2.5.2.jar" || true
+          curl -fsSL -L -o /tmp/smali.jar "https://storage.googleapis.com/r8-releases/raw/main/third_party/smali/smali-2.5.2.jar" || true
 
           ANDROID_JAR=$(ls -d "$SDK_ROOT"/platforms/android-*/android.jar | sort -V | tail -n 1)
           BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
@@ -142,49 +753,10 @@ jobs:
           "$D8" --min-api 22 --lib "$ANDROID_JAR" --output /tmp/web_build $(find /tmp/web_build/cls -name "*.class")
           (cd /tmp/web_build && zip -0 unaligned.apk classes.dex)
           "$ZIPALIGN" -f -p 4 /tmp/web_build/unaligned.apk /tmp/web_build/aligned.apk
-          "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true             --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS"             --out /tmp/final_apks/Ruby_Web_Creator.apk /tmp/web_build/aligned.apk
+          "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --ks "$KS_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
+            --out /tmp/final_apks/Ruby_Web_Creator.apk /tmp/web_build/aligned.apk
 
-          python3 - << 'EOF'
-          import os, zipfile
-          with zipfile.ZipFile("/tmp/final_apks/Ruby_Web_Creator_Local_50727_V18_WebApp.zip", "w", zipfile.ZIP_DEFLATED) as wz:
-              for fn in sorted(os.listdir("Web_App_Ruby_Creator")):
-                  fp = os.path.join("Web_App_Ruby_Creator", fn)
-                  if os.path.isfile(fp): wz.write(fp, fn)
-          EOF
-
-          # 3) Build 4 SDK-34 Parse-Fixed Muse In-App Creator APKs!
-          python3 - << 'EOF'
-          import os, re, zipfile, subprocess
-          repo = os.environ["REPO"]
-          out_muse = "/tmp/muse_aura_clean.apk"
-          p1 = "MUSE_AURA_BASE_PART1_V17.zip" if os.path.exists("MUSE_AURA_BASE_PART1_V17.zip") else "MUSE_AURA_BASE_PART1.zip"
-          p2 = "MUSE_AURA_BASE_PART2_V17.zip" if os.path.exists("MUSE_AURA_BASE_PART2_V17.zip") else "MUSE_AURA_BASE_PART2.zip"
-          if not (os.path.exists(p1) and os.path.exists(p2)):
-              os.makedirs("/tmp/mvault", exist_ok=True)
-              subprocess.run(["gh", "release", "download", "muse-apk-vault", "--repo", repo, "--dir", "/tmp/mvault", "--clobber"], check=False)
-              if os.path.exists("/tmp/mvault/muse_aura_clean.apk"):
-                  os.replace("/tmp/mvault/muse_aura_clean.apk", out_muse)
-          if os.path.exists(p1) and os.path.exists(p2):
-              with zipfile.ZipFile(out_muse, "w") as zout:
-                  for p in (p1, p2):
-                      with zipfile.ZipFile(p, "r") as zin:
-                          for info in zin.infolist():
-                              fn = info.filename
-                              ni = zipfile.ZipInfo(filename=fn, date_time=info.date_time)
-                              ni.external_attr = info.external_attr
-                              ni.compress_type = zipfile.ZIP_STORED if (fn == "resources.arsc" or fn.endswith(".so") or re.match(r"^classes\d*\.dex$", fn)) else zipfile.ZIP_DEFLATED
-                              zout.writestr(ni, zin.read(fn))
-              if subprocess.run(["gh", "release", "view", "muse-apk-vault", "--repo", repo], capture_output=True).returncode != 0:
-                  subprocess.run(["gh", "release", "create", "muse-apk-vault", out_muse, "--prerelease", "--repo", repo, "--title", "Muse Base APK Vault", "--notes", "Muse Base Vault"], check=False)
-          EOF
-
-          export RUBY_KS_PASS="asad1122" RUBY_KEY_ALIAS="asadwattokey" RUBY_PRO_DEX="out/PRO/classes.dex"
-          export BAKSMALI_JAR="/tmp/baksmali.jar" SMALI_JAR="/tmp/smali.jar"
-          if [ -f "/tmp/muse_aura_clean.apk" ]; then
-            python3 scripts/build_muse_apk.py "/tmp/muse_aura_clean.apk" "out/V1/classes.dex" "out/V2/classes.dex" "/tmp/final_apks" "$BUILD_TOOLS" "$KS_PATH"
-          fi
-
-          # 4) Build 4 Stella Ruby AI Clones if base-apk-vault exists!
           python3 - << 'EOF'
           import os, shutil, zipfile, subprocess
           repo, out_b = os.environ["REPO"], "/tmp/base_clean.apk"
@@ -195,14 +767,17 @@ jobs:
               if f.endswith(".apk") and os.path.getsize(fp) > 40_000_000 and zipfile.is_zipfile(fp):
                   shutil.copy2(fp, out_b); break
           EOF
+
           if [ -f "/tmp/base_clean.apk" ]; then
+            export RUBY_KS_PASS="asad1122" RUBY_KEY_ALIAS="asadwattokey" RUBY_PRO_DEX="out/PRO/classes.dex"
+            export BAKSMALI_JAR="/tmp/baksmali.jar" SMALI_JAR="/tmp/smali.jar"
             python3 scripts/build_ruby_apk.py "/tmp/base_clean.apk" "out/V1/classes.dex" "out/V2/classes.dex" "/tmp/final_apks" "$BUILD_TOOLS" "$KS_PATH"
           fi
 
           rm -f /tmp/final_apks/*.idsig
           for apk in /tmp/final_apks/*.apk; do
-            echo "=== Verifying Certificate: $(basename "$apk") ==="
-            "$APKSIGNER" verify --verbose "$apk" | head -n 6
+            "$APKSIGNER" verify --verbose "$apk" >/dev/null
+            echo "VERIFIED OK: $(basename "$apk")"
           done
 
           python3 - << 'EOF'
@@ -224,12 +799,12 @@ jobs:
           gh release edit "$RELEASE_TAG" --latest --repo "$REPO"
 
   build-ruby-windows-pc:
-    needs: [prepare-ruby-v18]
+    needs: [prepare-ruby-v20]
     runs-on: windows-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
-      RELEASE_TAG: ${{ needs.prepare-ruby-v18.outputs.release_tag }}
+      RELEASE_TAG: ${{ needs.prepare-ruby-v20.outputs.release_tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -237,12 +812,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Build Windows EXEs (Ruby_Web_Creator_PC.exe + Asad_Admin_For_Ruby.exe + Mail_Studio_For_Ruby.exe + Ruby_Simple_For_Ruby.exe)
+      - name: Build Updated V20 Windows EXEs
         shell: python
         run: |
-          import glob, os, zipfile, subprocess, sys
+          import ast, glob, os, zipfile, subprocess, sys
           zips = [z for z in glob.glob("*.zip") if os.path.isfile(z) and "muse_aura_base" not in z.lower() and "part" not in z.lower()]
-          zips.sort(key=lambda p: (40000000000 if "v18" in p.lower() else (20000000000 if "v17" in p.lower() else 0)) + os.path.getmtime(p), reverse=True)
+          zips.sort(key=lambda p: (80000000000 if "v20" in p.lower() else (60000000000 if "v18" in p.lower() else 10000000000)) + os.path.getmtime(p), reverse=True)
           for zp in zips:
               with zipfile.ZipFile(zp, "r") as zf:
                   if any("ruby_web_creator_pc.py" in n for n in zf.namelist()):
@@ -250,7 +825,6 @@ jobs:
 
           subprocess.run([sys.executable, "-m", "pip", "install", "flask", "requests", "pywebview", "playwright", "pyinstaller"], check=True)
           built = []
-
           rwc_dir = os.path.abspath("pc_ruby_web_creator")
           subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed",
                           "--name", "Ruby_Web_Creator_PC", "--collect-all", "playwright", "--icon", "app_icon.ico", "ruby_web_creator_pc.py"], cwd=rwc_dir, check=True)
@@ -265,10 +839,8 @@ jobs:
                   fdir = os.path.abspath(folder)
                   cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed", "--name", exe_name]
                   for d in datas:
-                      if os.path.exists(os.path.join(fdir, d)):
-                          cmd += ["--add-data", f"{d};."]
-                  if os.path.exists(os.path.join(fdir, "app_icon.ico")):
-                      cmd += ["--icon", "app_icon.ico"]
+                      if os.path.exists(os.path.join(fdir, d)): cmd += ["--add-data", f"{d};."]
+                  if os.path.exists(os.path.join(fdir, "app_icon.ico")): cmd += ["--icon", "app_icon.ico"]
                   cmd.append(entry)
                   subprocess.run(cmd, cwd=fdir, check=True)
                   built.append(os.path.join(fdir, "dist", f"{exe_name}.exe"))
